@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Local guard (packet 5 D4): a commit that changes the approved library or gold
+# needs the founder's signed approval. Agents write library lines in drafts/ and
+# prepare an approval packet; only scripts/founder_approve.sh adds the trailers.
+# CI's gold and meaning gates are the real check; this hook catches mistakes early.
+# Install once per clone: git config core.hooksPath .githooks
+set -u
+top=$(git rev-parse --show-toplevel)
+py="$top/.venv/bin/python"; [ -x "$py" ] || py=python3
+out=$(PYTHONPATH="$top/src" "$py" -m openverifiers.bench.gold_gate --staged 2>&1); rc=$?
+last=$(printf '%s\n' "$out" | tail -1)
+if [ $rc -ne 0 ] && ! printf '%s' "$last" | grep -q BLOCKED; then
+  echo "commit-msg hook: the gate's dry run did not run ($rc); CI will check this commit" >&2
+  exit 0
+fi
+fail() { printf '%s\n' "$out" >&2; echo "commit-msg hook: $1" >&2; exit 1; }
+printf '%s' "$last" | grep -q BLOCKED && fail "gold must be committed first, alone"
+msg=$(cat "$1")
+needs=${last##*needs: }
+if printf '%s' "$needs" | grep -qw meaning && ! printf '%s' "$msg" | grep -q '^Meaning-Approved-By:'; then
+  fail "this changes the approved library: put the lines in drafts/ and prepare an approval packet"
+fi
+if printf '%s' "$needs" | grep -qw gold && ! printf '%s' "$msg" | grep -q '^Gold-Change-Approved-By:'; then
+  fail "this changes gold: it needs the founder's signed approval"
+fi
+exit 0
