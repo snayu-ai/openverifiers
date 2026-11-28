@@ -1,0 +1,13 @@
+package probe.planning_unreachable
+import agent.workflow
+
+entity start_state, middle, goal_state: State
+entity advance: Tool
+entity target: Target
+
+scenario no_path uses probe.planning_unreachable {
+  fact start(start_state)
+  fact goal(goal_state)
+  fact horizon(1)
+  fact transition(start_state, advance, target, middle)
+}

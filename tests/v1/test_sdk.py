@@ -18,9 +18,11 @@ def test_the_public_surface_is_stable() -> None:
     """Within v1 the public names and result fields only grow (docs/SDK.md)."""
     assert sdk.SDK_VERSION == "1.0"
     assert set(sdk.__all__) >= {"SDK_VERSION", "ClassCheck", "Diagnostic", "OVError",
-                                "QueryResult", "Report", "blueprints", "check",
-                                "check_source", "export_state", "gate_files",
-                                "gate_tool_call"}
+                                "QueryResult", "Report", "authorize_policy_repository_change",
+                                "TargetAssessment", "assess_target", "blueprints", "check",
+                                "check_policy_repository_change", "check_source", "export_state",
+                                "gate_files", "PlanSynthesis", "synthesize_plan",
+                                "gate_tool_call", "receipts", "run_repository_test"}
     assert all(hasattr(sdk, n) for n in sdk.__all__)
     fields = {f for f in sdk.QueryResult.__dataclass_fields__}
     assert fields >= {"query", "line", "verdict", "trust", "values", "assumptions", "reason",
@@ -50,6 +52,18 @@ def test_check_source_and_errors() -> None:
     with pytest.raises(sdk.OVError) as e:
         sdk.check_source("package broken\nfact q(z)\n", name="broken.ov")
     assert e.value.diagnostics
+
+
+def test_target_assessment_is_a_bounded_checked_query() -> None:
+    case = ROOT / "tests/v1/target_assessment.ov"
+    assessed = sdk.assess_target(case, "release_ready", "complete",
+                                 drafts=True)   # agent.checklist: a draft
+    assert assessed.status == "satisfied" and assessed.must_satisfied == 1
+
+
+def test_bounded_plan_synthesis_is_exposed_by_the_sdk() -> None:
+    planned = sdk.synthesize_plan(ROOT / "tests/v1/workflow_repo.ov", "repo")
+    assert planned.status == "solved" and planned.plans
 
 
 def test_strict_refuses_solver_only_verdicts() -> None:

@@ -62,14 +62,24 @@ def without(program: Program, item_ids: set[str]) -> Program:
 
 def missing_frontier(m: CheckedModel, q: Atom, context: frozenset[str] | None = None
                      ) -> tuple[tuple[Atom, ...], ...]:
-    """For each rule that could conclude q: the first body literal it cannot satisfy.
+    """For each rule chain that could conclude ``q``, report a missing premise.
 
-    Depth one, untrusted heuristic; every ground atom reported is re-checked
-    to be not established in the context.
+    This is an untrusted abduction heuristic: it follows positive rule heads
+    until no further rule applies, with a cycle guard. Every ground atom it
+    reports is re-checked to be not established in the context.
     """
     from .checker.verdict import default_context
     c = default_context(m) if context is None else context
     holds = {a for a in m.atoms() if L.holds(m.label(a), c)}
+    out = _missing_frontier(m, q, holds, ())
+    return tuple(a for a in out if all(not is_ground_atom(x) or x not in holds for x in a))
+
+
+def _missing_frontier(m: CheckedModel, q: Atom, holds: set[Atom],
+                      chain: tuple[Atom, ...]) -> tuple[tuple[Atom, ...], ...]:
+    """Expand one missing positive premise at a time, stopping at a root or cycle."""
+    if q in chain:
+        return ((q,),)
     out: list[tuple[Atom, ...]] = []
     for rule in m.program.rules:
         s0: dict[str, Term] = {}
@@ -77,9 +87,16 @@ def missing_frontier(m: CheckedModel, q: Atom, context: frozenset[str] | None = 
                 match(p, g, s0) for p, g in zip(rule.head.args, q.args, strict=True)):
             continue
         stuck = _stuck(effective_body(rule, m.program), s0, holds)
-        if stuck is not None and stuck not in out:
-            out.append(stuck)
-    return tuple(a for a in out if all(not is_ground_atom(x) or x not in holds for x in a))
+        if stuck is None:
+            continue
+        missing = stuck[0]
+        expanded = _missing_frontier(m, missing, holds, (*chain, q))
+        for candidate in expanded:
+            if candidate not in out:
+                out.append(candidate)
+    if out:
+        return tuple(out)
+    return ((q,),) if chain else ()
 
 
 def is_ground_atom(a: Atom) -> bool:

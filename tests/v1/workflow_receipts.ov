@@ -1,0 +1,30 @@
+package probe.workflow_receipts
+import agent.checklist
+
+# The first plan supplies a receipt for every required item, and each receipt
+# points at a declared change.  The second has a receipt, but it points at an
+# undeclared change; that item must still be reported missing.
+entity tests, review: Requirement
+entity implementation, undocumented_change: Change
+entity test_receipt, review_receipt, stray_receipt: Receipt
+
+scenario receipts_complete uses probe.workflow_receipts {
+  entity release: Plan
+  fact plan(release)
+  fact requires(release, tests)
+  fact requires(release, review)
+  fact reported_change(release, implementation)
+  fact receipt_for(release, tests, implementation, test_receipt)
+  fact receipt_for(release, review, implementation, review_receipt)
+  query PROVE requirements_complete(release)
+  query PROVE ready(release)
+}
+
+scenario receipt_not_bound_to_change uses probe.workflow_receipts {
+  entity release: Plan
+  fact plan(release)
+  fact requires(release, tests)
+  fact receipt_for(release, tests, undocumented_change, stray_receipt)
+  query PROVE requirements_complete(release)
+  query FIND ?r WHERE missing_requirement(release, ?r)
+}

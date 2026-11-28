@@ -1,0 +1,14 @@
+package probe.why_deep
+type Request { amount: Money }
+type Role
+predicate approved(r: Request, by: Role) world open
+predicate certified(r: Request) world open
+predicate allowed(r: Request) world open
+entity manager: Role
+axiom certification(r: Request): approved(r, manager) -> certified(r)
+axiom eligibility(r: Request): certified(r) -> allowed(r)
+scenario s uses probe.why_deep {
+  entity request: Request
+  fact request.amount = 800 USD
+  query WHY NOT allowed(request)
+}

@@ -8,6 +8,7 @@
     ov audit PACKAGE|FILE [--dag THEOREM ...] [--json]
     ov exam [DIR] [--strict] [--drafts] [--json]
     ov state FILE.ov [--scenario NAME] [--out PATH]
+    ov receipt FILE.ov [--scenario NAME] [--out PATH] [--strict] [--drafts]
     ov gate [--base REV] [--staged] [--drafts] [PATH ...]
 
 ``run`` checks, lowers and evaluates each file, answers its queries, checks its
@@ -35,10 +36,12 @@ from collections.abc import Sequence
 from . import runner
 
 USAGE = ("usage: ov [run|check] FILE.ov [FILE.ov ...] [--verbose] [--strict] [--drafts]\n"
-         "       ov bench|exam|audit|state|gate ...   (ov COMMAND --help; ov --help)")
+         "       ov bench|coverage|exam|audit|state|receipt|gate ...\n"
+         "       (ov COMMAND --help; ov --help)")
 #: Each command's module; its docstring is the command's --help text.
 COMMANDS = {"run": ".runner", "check": ".runner", "audit": ".audit", "gate": ".gate",
-            "state": ".state.export", "exam": ".bench.exam", "bench": ".bench.run"}
+            "state": ".state.export", "receipt": ".receipt", "exam": ".bench.exam",
+            "bench": ".bench.run", "coverage": ".coverage"}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -65,12 +68,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if cmd == "state":
         from .state.export import main as state
         return state(rest)
+    if cmd == "receipt":
+        from .receipt import main as receipt
+        return receipt(rest)
     if cmd == "exam":
         from .bench.exam import main as exam
         return exam(rest)
     if cmd == "bench":
         from .bench.run import main as bench
         return bench(rest)
+    if cmd == "coverage":
+        from .coverage import main as coverage
+        return coverage(rest)
     print(f"ov: unknown command '{cmd}'\n{USAGE}", file=sys.stderr)
     return 2
 

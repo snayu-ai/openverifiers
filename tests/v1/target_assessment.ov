@@ -1,0 +1,25 @@
+package probe.target_assessment
+import agent.checklist
+
+entity release: Plan
+entity tests: Requirement
+entity implementation: Change
+entity test_receipt: Receipt
+
+target release_ready {
+  must ready(release)
+  prefer requirements_complete(release)
+}
+
+scenario complete uses probe.target_assessment {
+  fact plan(release)
+  fact requires(release, tests)
+  fact reported_change(release, implementation)
+  fact receipt_for(release, tests, implementation, test_receipt)
+}
+
+scenario missing_receipt uses probe.target_assessment {
+  fact plan(release)
+  fact requires(release, tests)
+  fact reported_change(release, implementation)
+}

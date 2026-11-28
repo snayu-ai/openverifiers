@@ -13,7 +13,7 @@ queries, the trusted checker's), exactly as `ov run` prints it. See docs/SDK.md.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -21,26 +21,43 @@ from typing import Any
 from . import gate as _gate
 from . import mcp_gate as _mcp
 from . import paper as _paper
+from . import repo_requirements as _repo_requirements
+from . import repo_test_receipt as _repo_test_receipt
+from .agent_intent import parse as _parse_intent
 from .bench.run import outcome as _outcome
 from .lang.errors import Diagnostic, OVError
 from .objects.engine import Settings
+from .planning import PlanSynthesis
+from .planning import synthesize as _synthesize_plan
+from .receipt import receipts as _receipts
 from .runner import FileResult
 from .runner import run_file as _run_file
 from .state.export import export as _export
+from .targets import TargetAssessment
+from .targets import assess as _assess_target
 
 __all__ = [
     "SDK_VERSION",
     "ClassCheck",
     "Diagnostic",
     "OVError",
+    "PlanSynthesis",
     "QueryResult",
     "Report",
+    "TargetAssessment",
+    "assess_target",
+    "authorize_policy_repository_change",
     "blueprints",
     "check",
+    "check_policy_repository_change",
+    "check_repository_change",
     "check_source",
     "export_state",
     "gate_files",
     "gate_tool_call",
+    "receipts",
+    "run_repository_test",
+    "synthesize_plan",
 ]
 
 #: The SDK surface version: 1.x keeps every public name and field of 1.0.
@@ -140,10 +157,39 @@ def check_source(source: str, *, name: str = "inline.ov", directory: str | Path 
                                 settings=_settings(strict, drafts)))
 
 
+def assess_target(path: str | Path, target: str, scenario: str, *, strict: bool = False,
+                  drafts: bool = False) -> TargetAssessment:
+    """Check a declared target's must/prefer clauses in one scenario.
+
+    This is a bounded present-state assessor. It reports how many clauses are
+    proven and their missing-premise frontier when available; it does not
+    create facts, choose actions, or claim a general solution path.
+    """
+    return _assess_target(path, target, scenario, settings=_settings(strict, drafts))
+
+
+def synthesize_plan(path: str | Path, scenario: str, *, strict: bool = False,
+                    drafts: bool = False) -> PlanSynthesis:
+    """Find checked finite-state paths to an ``agent.workflow`` goal.
+
+    Returns every policy-permitted path within the declared horizon, or the
+    reachable frontier when none reaches the goal. It never executes a path.
+    """
+    return _synthesize_plan(path, scenario, settings=_settings(strict, drafts))
+
+
 def export_state(path: str | Path, scenario: str | None = None) -> dict[str, object]:
     """The OVState of a scenario (canonical JSON with its SHA-256), as `ov state` writes
     it. Import it in OV with ``import state "file.json" as name``."""
     return _export(Path(path), scenario)
+
+
+def receipts(path: str | Path, *, scenario: str | None = None, strict: bool = False,
+             drafts: bool = False) -> list[dict[str, object]]:
+    """Replayable receipts: source snapshot, roots, checked proof and verdict."""
+    p = Path(path)
+    result = _run_file(p, files={str(p)}, settings=_settings(strict, drafts))
+    return _receipts(result, scenario)
 
 
 def gate_tool_call(policy: str | Path, tool: str, target: str, *,
@@ -152,6 +198,59 @@ def gate_tool_call(policy: str | Path, tool: str, target: str, *,
     "unknown", ...}`` for one requested call under an OV policy file. A tool or target
     the policy does not name goes to a human."""
     return _mcp.decide(Path(policy), tool, target, drafts)
+
+
+def check_repository_change(root: str | Path, intent: object,
+                            requirements: object,
+                            test_receipts: Iterable[_repo_test_receipt.TestReceipt] = ()
+                            ) -> dict[str, object]:
+    """Check a bound action intent against freshly collected Git state and a
+    repository-change contract. It never runs tests or dispatches an action.
+    Invalid intent or requirements raise their respective ``ValueError``.
+    """
+    return _repo_requirements.check(
+        str(root), _parse_intent(intent),
+        _repo_requirements.RepositoryRequirements.from_json(requirements),
+        tuple(test_receipts),
+    ).to_json()
+
+
+def check_policy_repository_change(policy: str | Path, root: str | Path, intent: object,
+                                   test_receipts: Iterable[_repo_test_receipt.TestReceipt] = ()
+                                   ) -> dict[str, object]:
+    """Check a repository change using the policy-owned sidecar contract.
+
+    The sidecar is ``POLICY.requirements.json`` and chooses one exact contract
+    by the intent's tool and target. Prefer this at an execution boundary: its
+    requirements cannot be supplied or weakened by the requesting agent.
+    """
+    parsed = _parse_intent(intent)
+    requirements = _repo_requirements.requirements_for_policy(policy, parsed)
+    return _repo_requirements.check(str(root), parsed, requirements, tuple(test_receipts)).to_json()
+
+
+def authorize_policy_repository_change(
+        policy: str | Path, root: str | Path, intent: object,
+        test_receipts: Iterable[_repo_test_receipt.TestReceipt] = (), *, drafts: bool = False
+        ) -> dict[str, object]:
+    """Fail closed unless the bound policy decision and live repository contract pass.
+
+    The return value has ``authorized``, ``policy`` and ``contract``. This is
+    an authorization receipt, not an executor: the caller must not dispatch a
+    different intent after it receives ``authorized: true``.
+    """
+    return _mcp.authorize_repository_change(
+        Path(policy), str(root), _parse_intent(intent), tuple(test_receipts), drafts)
+
+
+def run_repository_test(root: str | Path, label: str, argv: Sequence[str], *,
+                        timeout_seconds: float = 300.0) -> _repo_test_receipt.TestReceipt:
+    """Run an argv-list test from ``root`` and return a state-bound receipt.
+
+    This is a reproducibility adapter, not a sandbox; a credential-owning
+    executor must decide which test commands it permits.
+    """
+    return _repo_test_receipt.run(root, label, argv, timeout_seconds=timeout_seconds)
 
 
 def gate_files(paths: Iterable[str | Path], *, drafts: bool = False

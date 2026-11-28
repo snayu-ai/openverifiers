@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "tool": "open_pr",
+      "target": "feature",
+      "requirements": {
+        "allowed_paths": ["src.py"],
+        "forbidden_paths": [],
+        "required_changed_paths": ["src.py"],
+        "required_evidence_kinds": [],
+        "required_test_labels": ["smoke"],
+        "allowed_argument_keys": [],
+        "required_arguments": {},
+        "forbid_secret_like_content": true,
+        "require_changes": true
+      }
+    }
+  ]
+}

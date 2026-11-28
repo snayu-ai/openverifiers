@@ -9,6 +9,7 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 CASE = Path(__file__).parent / "workflow_repo.ov"
+RECEIPT_CASE = Path(__file__).parent / "workflow_receipts.ov"
 
 
 def test_plans_are_checked_and_synthesised() -> None:
@@ -22,3 +23,14 @@ def test_plans_are_checked_and_synthesised() -> None:
     found = str(plan.bindings[0][0]["p"])
     assert "push" not in found and "open_pr" in found and "merge" in found
     assert all(a.trust_base == {"kernel"} for a in res.answers if a.verdict == "PROVEN")
+
+
+def test_checklist_items_need_receipts_bound_to_declared_changes() -> None:
+    res = run_file(RECEIPT_CASE, files={str(RECEIPT_CASE)}, settings=Settings(drafts=True))
+    assert res.draft_packages == ["agent.checklist"]       # a draft until packet 5
+    complete, ready, incomplete, missing = res.answers
+    assert (complete.verdict, ready.verdict) == ("PROVEN", "PROVEN")
+    assert incomplete.verdict == "REFUTED"
+    assert [binding["r"].name for binding, _ in missing.bindings] == ["tests"]  # type: ignore[union-attr]
+    proven = (answer for answer in res.answers if answer.verdict == "PROVEN")
+    assert all(answer.trust_base == {"kernel"} for answer in proven)
