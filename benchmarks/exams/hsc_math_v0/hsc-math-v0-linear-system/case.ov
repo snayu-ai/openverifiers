@@ -1,0 +1,8 @@
+# HSC-aligned generated Higher Mathematics shape: solve a non-singular 2x2 system.
+package bench.hsc_math_v0_linear_system
+import math.linear
+
+scenario hsc_linear_system uses bench.hsc_math_v0_linear_system {
+  query FIND ?x WHERE LinearSystem2{ a = 2, b = 1, c = 1, d = -1, u = 5, v = 1,
+                                     x = ?x, y = 1 }
+}

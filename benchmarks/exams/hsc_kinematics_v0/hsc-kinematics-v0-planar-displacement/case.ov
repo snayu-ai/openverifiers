@@ -1,0 +1,12 @@
+# HSC-aligned generated kinematics shape: vertical displacement in a fixed 2D frame.
+package bench.hsc_kinematics_v0_planar_displacement
+import physics.fixed_plane
+
+scenario hsc_planar_displacement uses bench.hsc_kinematics_v0_planar_displacement {
+  entity ball: PointObject
+  entity lab: CartesianFrame
+  fact planar_position(ball, lab, 0 s, 0 m, 0 m)
+  fact planar_velocity(ball, lab, 0 s, 6 m/s, 0 m/s)
+  fact constant_planar_acceleration(ball, lab, 0 s, 3 s, 0 m/s^2, -10 m/s^2)
+  query FIND ?y WHERE planar_position(ball, lab, 3 s, 18 m, ?y)
+}

@@ -1,0 +1,9 @@
+# HSC-aligned generated vector shape: scalar triple product from components.
+package bench.hsc_math_v0_scalar_triple
+import math.vectors
+
+scenario hsc_scalar_triple uses bench.hsc_math_v0_scalar_triple {
+  query FIND ?triple WHERE Triple{ ux = 1, uy = 2, uz = 3,
+                                  vx = 0, vy = 1, vz = 4,
+                                  wx = 5, wy = 6, wz = 0, triple = ?triple }
+}

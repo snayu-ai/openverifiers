@@ -1,0 +1,12 @@
+# HSC-aligned generated shape: vertical displacement of a projectile in one fixed frame.
+package bench.hsc_kinematics_v0_projectile_displacement
+import physics.fixed_projectile
+
+scenario hsc_projectile_displacement uses bench.hsc_kinematics_v0_projectile_displacement {
+  entity ball: PointObject
+  entity field: CartesianFrame
+  fact planar_position(ball, field, 0 s, 0 m, 0 m)
+  fact planar_velocity(ball, field, 0 s, 12 m/s, 15 m/s)
+  fact vertical_uniform_gravity(ball, field, 0 s, 2 s, -10 m/s^2)
+  query FIND ?y WHERE planar_position(ball, field, 2 s, 24 m, ?y)
+}

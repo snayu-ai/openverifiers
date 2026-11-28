@@ -1,0 +1,14 @@
+# HSC-aligned generated dynamics shape: constant net-force work and kinetic energy.
+package bench.hsc_kinematics_v0_work_energy
+import physics.fixed_energy
+
+scenario hsc_work_energy uses bench.hsc_kinematics_v0_work_energy {
+  entity cart: PointObject
+  entity lab: InertialFrame
+  fact mass(cart, 2 kg)
+  fact velocity(cart, lab, 0 s, 3 m/s)
+  fact position(cart, lab, 0 s, 0 m)
+  fact position(cart, lab, 5 s, 40 m)
+  fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  query FIND ?energy WHERE kinetic_energy(cart, lab, 5 s, ?energy)
+}

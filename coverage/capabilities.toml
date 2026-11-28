@@ -1,0 +1,124 @@
+# The public capability matrix. Every `supported` entry must name executable
+# evidence and all context required to interpret a result. An entry whose
+# evidence includes a file in drafts/ rests on an unapproved library, and
+# `ov coverage` says so; it is approved only when the founder signs the packet
+# that moves that file to src/openverifiers/packages/.
+
+[capabilities.physics_frames]
+status = "supported"
+title = "One-dimensional fixed-frame Galilean kinematics"
+contexts = ["subject", "reference frame", "instant", "units", "inertial-frame model", "explicit constant-acceleration duration", "explicit non-rotating rigid-body model", "same-context conflict detection"]
+evidence = ["drafts/packages/physics/frames.ov", "tests/v1/test_physics_frames.py"]
+exclusions = ["2D/3D vectors", "rotating or non-inertial frames", "relativity", "automatic frame conversion", "acceleration inferred from measurements", "rotational point velocities"]
+
+[capabilities.physics_fixed_mechanics]
+status = "supported"
+title = "One-dimensional fixed-frame Newton's second law"
+contexts = ["subject", "inertial reference frame", "instant", "positive mass", "acceleration", "force", "units"]
+evidence = ["drafts/packages/physics/fixed_mechanics.ov", "tests/v1/test_physics_fixed_mechanics.py"]
+exclusions = ["work-energy", "momentum conservation", "rotational dynamics", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_momentum]
+status = "supported"
+title = "One-dimensional fixed-frame momentum and impulse"
+contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "declared constant net force", "units"]
+evidence = ["drafts/packages/physics/fixed_momentum.ov", "tests/v1/test_physics_fixed_momentum.py"]
+exclusions = ["momentum conservation for multi-body systems", "variable force", "work-energy", "rotational dynamics", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_energy]
+status = "supported"
+title = "One-dimensional fixed-frame work and kinetic energy"
+contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "start and end positions", "declared constant net force", "units"]
+evidence = ["drafts/packages/physics/fixed_energy.ov", "tests/v1/test_physics_fixed_energy.py"]
+exclusions = ["potential energy", "individual-force work", "variable force", "momentum conservation", "rotational dynamics", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_collisions]
+status = "supported"
+title = "One-dimensional fixed-frame two-body impulse and momentum conservation"
+contexts = ["left and right bodies", "inertial reference frame", "start instant", "duration", "positive masses", "initial velocities", "declared equal-and-opposite internal impulse", "units"]
+evidence = ["drafts/packages/physics/fixed_collisions.ov", "tests/v1/test_physics_fixed_collisions.py"]
+exclusions = ["external forces", "three or more bodies", "energy conservation", "rotational dynamics", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_rotation]
+status = "supported"
+title = "Scalar fixed-axis rigid-body rotation"
+contexts = ["rigid body", "declared rotation axis", "inertial reference frame", "instant", "positive moment of inertia", "angular acceleration", "declared fixed axis", "units"]
+evidence = ["drafts/packages/physics/fixed_rotation.ov", "tests/v1/test_physics_fixed_rotation.py"]
+exclusions = ["rotating axes", "3D angular vectors", "orientation geometry", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_gravity]
+status = "supported"
+title = "One-dimensional fixed-frame uniform gravity"
+contexts = ["subject", "inertial reference frame", "start instant", "explicit duration", "signed coordinate-direction acceleration", "positive mass for force", "uniform-gravity-only model", "units"]
+evidence = ["drafts/packages/physics/fixed_gravity.ov", "tests/v1/test_physics_fixed_gravity.py"]
+exclusions = ["2D/3D fields", "potential energy", "drag", "varying gravity", "rotating or non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_plane]
+status = "supported"
+title = "Two-dimensional fixed-Cartesian-frame kinematics"
+contexts = ["subject", "named Cartesian inertial frame", "instant", "both position and velocity components", "explicit constant-acceleration duration", "parallel fixed axes for frame transformation", "units"]
+evidence = ["drafts/packages/physics/fixed_plane.ov", "tests/v1/test_physics_fixed_plane.py"]
+exclusions = ["rotating or changing coordinate bases", "3D vectors", "variable acceleration", "forces and energy", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_plane_mechanics]
+status = "supported"
+title = "Two-dimensional fixed-Cartesian-frame Newton's second law"
+contexts = ["subject", "named Cartesian inertial frame", "instant", "positive mass", "both acceleration components", "both force components", "units"]
+evidence = ["drafts/packages/physics/fixed_plane_mechanics.ov", "tests/v1/test_physics_fixed_plane_mechanics.py"]
+exclusions = ["rotating or changing coordinate bases", "3D vectors", "individual-force composition", "energy", "non-inertial frames", "relativity"]
+
+[capabilities.physics_fixed_projectile]
+status = "supported"
+title = "Two-dimensional fixed-frame projectile kinematics under declared vertical uniform gravity"
+contexts = ["subject", "named Cartesian inertial frame", "y-axis chosen as vertical", "start instant", "explicit duration", "both initial velocity and position components", "declared signed vertical gravitational acceleration", "units"]
+evidence = ["drafts/packages/physics/fixed_projectile.ov", "tests/v1/test_physics_fixed_projectile.py"]
+exclusions = ["launch-angle resolution", "range or maximum-height solving", "drag", "varying gravity", "rotating or changing coordinate bases", "3D vectors", "non-inertial frames", "relativity"]
+
+[capabilities.math_foundation]
+status = "partial"
+title = "Exact arithmetic, units, finite object constraints and 2×2 linear systems"
+contexts = ["typed terms", "units", "declared assumptions"]
+evidence = ["tests/v1/test_kernel.py", "tests/v1/test_mcap.py"]
+exclusions = ["JEE/HSC syllabus coverage claim"]
+
+[capabilities.jee_advanced_2025]
+status = "partial"
+title = "JEE Advanced 2025: 30 reviewed answer-key cases"
+contexts = ["structured .ov case", "declared assumptions", "declared units and model scope", "official answer-key judge"]
+evidence = ["benchmarks/exams/jee2025/list.json", "tests/v1/test_exam.py", "reports/V1_EXIT_FINAL_2026-11-24.md"]
+exclusions = ["unformalized benchmark cases", "unstructured question text or diagrams", "all JEE topics", "HSC syllabus coverage"]
+
+[capabilities.hsc_kinematics_generated]
+status = "partial"
+title = "HSC-aligned generated fixed-frame kinematics"
+contexts = ["structured generated problem", "body", "inertial reference frame", "instant", "explicit constant-acceleration duration", "units"]
+evidence = ["benchmarks/exams/hsc_kinematics_v0/list.json", "tests/v1/test_hsc_kinematics_benchmark.py", "src/openverifiers/legacy/datasets/generate_physics_dataset.py"]
+exclusions = ["official HSC exam coverage", "HSC mathematics coverage", "other HSC physics topics", "rotational or non-inertial motion"]
+
+[capabilities.hsc_math_generated]
+status = "partial"
+title = "HSC-aligned generated matrices, systems, quadratics, progressions, coordinate geometry and vectors"
+contexts = ["structured generated problem", "declared matrix entries", "declared equations", "nonzero determinant for a unique system", "declared quadratic coefficients", "nonzero quadratic leading coefficient", "declared arithmetic-progression first term, difference and positive index", "declared coordinate points and positive section ratio", "declared Cartesian line coefficients and nonzero intersection determinant", "declared three-vector components", "exact arithmetic"]
+evidence = ["benchmarks/exams/hsc_math_v0/list.json", "drafts/packages/math/matrices.ov", "drafts/packages/math/progressions.ov", "drafts/packages/math/coordinate.ov", "src/openverifiers/packages/math/vectors.ov", "tests/v1/test_hsc_math_benchmark.py"]
+exclusions = ["official HSC exam coverage", "other HSC mathematics topics", "larger matrices", "eigenvalues", "numerical linear algebra", "general radical root finding"]
+
+[capabilities.agent_tool_name_gate]
+status = "partial"
+title = "Tool-and-target policy gate with hash-bound action identity"
+contexts = ["actor", "tool", "target", "normalized arguments", "repository revision", "state version", "policy version including contract profile", "evidence"]
+evidence = ["tests/v1/test_mcp_gate.py", "tests/v1/test_agent_intent.py", "tests/v1/test_repo_evidence.py"]
+exclusions = ["policy predicates over arguments/evidence", "test-log verification", "external effects", "credential mediation"]
+
+[capabilities.agent_workflow_checklist]
+status = "supported"
+title = "Receipt-backed logical workflow checklist"
+contexts = ["plan", "named required items", "declared changes", "receipt linked to each item and change", "closed-world checklist completion", "policy-valid plan"]
+evidence = ["drafts/packages/agent/checklist.ov", "tests/v1/workflow_receipts.ov", "tests/v1/test_workflow.py"]
+exclusions = ["receipt identity authentication", "external evidence verification", "repository-state collection", "credential mediation", "action execution"]
+
+[capabilities.agent_repository_change_gate]
+status = "partial"
+title = "Repository-change contract gate"
+contexts = ["actor", "policy-owned allowed actor names", "normalized arguments", "one combined policy-and-contract authorization receipt", "policy-owned allowed argument keys and exact values", "repository revision and checked-out branch", "state version", "policy version including contract profile", "content-addressed Git evidence", "policy-owned path and evidence contract", "optional scan of changed regular files", "policy-owned exact test argv when required", "detected Python/JavaScript/CUDA/Markdown/OV changes", "state-bound test receipt"]
+evidence = ["src/openverifiers/repo_adapters.py", "src/openverifiers/repo_requirements.py", "src/openverifiers/repo_secret_scan.py", "src/openverifiers/repo_test_receipt.py", "tests/v1/test_repo_adapters.py", "tests/v1/test_repo_requirements.py", "tests/v1/test_repo_secret_scan.py", "tests/v1/test_repo_test_receipt.py", "tests/v1/test_mcp_gate.py"]
+exclusions = ["actor identity authentication", "general predicates over action arguments", "unrecognized secret formats", "semantic interpretation of source changes", "semantic interpretation of test evidence", "unrecognized-language adapters", "sandboxing of test commands", "remote execution", "credential mediation", "external-effect receipts"]

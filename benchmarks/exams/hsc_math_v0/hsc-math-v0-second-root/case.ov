@@ -1,0 +1,7 @@
+# HSC-aligned generated Higher Mathematics shape: determine the other root.
+package bench.hsc_math_v0_second_root
+import math.core
+
+scenario hsc_second_root uses bench.hsc_math_v0_second_root {
+  query FIND ?x WHERE QuadraticRoots{ a = 1, b = -7, c = 10, x1 = 2, x2 = ?x }
+}

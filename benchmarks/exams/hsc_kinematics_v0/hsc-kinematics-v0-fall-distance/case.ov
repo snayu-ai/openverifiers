@@ -1,0 +1,12 @@
+# HSC-aligned generated kinematics shape: downward-positive free fall from rest.
+package bench.hsc_kinematics_v0_fall_distance
+import physics.fixed_gravity
+
+scenario hsc_fall_distance uses bench.hsc_kinematics_v0_fall_distance {
+  entity stone: PointObject
+  entity ground: InertialFrame
+  fact position(stone, ground, 0 s, 0 m)
+  fact velocity(stone, ground, 0 s, 0 m/s)
+  fact uniform_gravity(stone, ground, 0 s, 1.5 s, 9.8 m/s^2)
+  query FIND ?s WHERE position(stone, ground, 1.5 s, ?s)
+}

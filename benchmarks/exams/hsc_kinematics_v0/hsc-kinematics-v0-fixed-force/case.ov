@@ -1,0 +1,11 @@
+# HSC-aligned generated dynamics shape: Newton's second law in a named frame.
+package bench.hsc_kinematics_v0_fixed_force
+import physics.fixed_mechanics
+
+scenario hsc_fixed_force uses bench.hsc_kinematics_v0_fixed_force {
+  entity block: PointObject
+  entity lab: InertialFrame
+  fact mass(block, 12 kg)
+  fact acceleration(block, lab, 0 s, 1.5 m/s^2)
+  query FIND ?force WHERE net_force(block, lab, 0 s, ?force)
+}

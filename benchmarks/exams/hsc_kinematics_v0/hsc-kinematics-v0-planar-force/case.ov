@@ -1,0 +1,11 @@
+# HSC-aligned generated mechanics shape: one component of a fixed 2D net force.
+package bench.hsc_kinematics_v0_planar_force
+import physics.fixed_plane_mechanics
+
+scenario hsc_planar_force uses bench.hsc_kinematics_v0_planar_force {
+  entity cart: PointObject
+  entity lab: CartesianFrame
+  fact mass(cart, 2 kg)
+  fact planar_acceleration(cart, lab, 0 s, 3 m/s^2, -4 m/s^2)
+  query FIND ?fy WHERE planar_net_force(cart, lab, 0 s, 6 N, ?fy)
+}

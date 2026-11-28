@@ -1,0 +1,7 @@
+# HSC-aligned generated Higher Mathematics shape: repeated root of a quadratic.
+package bench.hsc_math_v0_double_root
+import math.core
+
+scenario hsc_double_root uses bench.hsc_math_v0_double_root {
+  query FIND ?x WHERE QuadraticRoot{ a = 1, b = -6, c = 9, x = ?x }
+}

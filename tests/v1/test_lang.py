@@ -406,6 +406,18 @@ def test_package_tests_pass(pkg: str) -> None:
     assert not res.failed, render(res)
 
 
+DRAFT_PKG = Path(__file__).resolve().parents[2] / "drafts" / "packages"
+
+
+@pytest.mark.parametrize("pkg", sorted(str(p.relative_to(DRAFT_PKG))
+                                       for p in DRAFT_PKG.rglob("*.ov")))
+def test_draft_package_tests_pass(pkg: str) -> None:
+    from openverifiers.objects.engine import Settings
+    path = DRAFT_PKG / pkg
+    res = run_file(path, files={str(path)}, settings=Settings(drafts=True))
+    assert not res.failed, render(res)
+
+
 def test_strict_makes_undeclared_types_errors(tmp_path: Path) -> None:
     from openverifiers.objects.engine import Settings
     p = tmp_path / "t.ov"

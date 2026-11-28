@@ -1,0 +1,7 @@
+# HSC-aligned generated coordinate-geometry shape: internal section formula.
+package bench.hsc_math_v0_section_coordinate
+import math.geometry
+
+scenario hsc_section_coordinate uses bench.hsc_math_v0_section_coordinate {
+  query FIND ?x WHERE Section{ A = (0,0), B = (6,0), P = (?x,0), m = 1, n = 2 }
+}

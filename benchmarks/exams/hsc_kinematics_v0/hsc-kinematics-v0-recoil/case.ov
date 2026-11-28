@@ -1,0 +1,14 @@
+# HSC-aligned generated dynamics shape: equal-and-opposite impulse for two bodies.
+package bench.hsc_kinematics_v0_recoil
+import physics.fixed_collisions
+
+scenario hsc_recoil uses bench.hsc_kinematics_v0_recoil {
+  entity left, right: PointObject
+  entity lab: InertialFrame
+  fact mass(left, 2 kg)
+  fact mass(right, 3 kg)
+  fact velocity(left, lab, 0 s, 0 m/s)
+  fact velocity(right, lab, 0 s, 4 m/s)
+  fact internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)
+  query FIND ?v WHERE velocity(right, lab, 2 s, ?v)
+}

@@ -1,0 +1,8 @@
+# HSC-aligned generated shape: finite arithmetic-progression sum from declared terms.
+package bench.hsc_math_v0_arithmetic_progression
+import math.progressions
+
+scenario hsc_arithmetic_progression uses bench.hsc_math_v0_arithmetic_progression {
+  query FIND ?sum WHERE ArithmeticProgressionSum{ first = 3, difference = 4,
+                                                   index = 5, term = 19, sum = ?sum }
+}

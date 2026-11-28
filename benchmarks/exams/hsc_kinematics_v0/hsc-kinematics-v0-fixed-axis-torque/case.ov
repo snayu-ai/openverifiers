@@ -1,0 +1,13 @@
+# HSC-aligned generated dynamics shape: torque about a declared fixed axis.
+package bench.hsc_kinematics_v0_fixed_axis_torque
+import physics.fixed_rotation
+
+scenario hsc_fixed_axis_torque uses bench.hsc_kinematics_v0_fixed_axis_torque {
+  entity wheel: RigidBody
+  entity axle: RotationAxis
+  entity lab: InertialFrame
+  fact fixed_axis(wheel, axle, lab)
+  fact moment_of_inertia(wheel, axle, 4 kg*m^2)
+  fact angular_acceleration(wheel, axle, lab, 0 s, 3 Hz/s)
+  query FIND ?torque WHERE net_torque(wheel, axle, lab, 0 s, ?torque)
+}

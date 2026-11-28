@@ -1,0 +1,12 @@
+# HSC-aligned generated dynamics shape: impulse changes velocity in one frame.
+package bench.hsc_kinematics_v0_impulse_velocity
+import physics.fixed_momentum
+
+scenario hsc_impulse_velocity uses bench.hsc_kinematics_v0_impulse_velocity {
+  entity cart: PointObject
+  entity lab: InertialFrame
+  fact mass(cart, 2 kg)
+  fact velocity(cart, lab, 0 s, 3 m/s)
+  fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  query FIND ?v WHERE velocity(cart, lab, 5 s, ?v)
+}

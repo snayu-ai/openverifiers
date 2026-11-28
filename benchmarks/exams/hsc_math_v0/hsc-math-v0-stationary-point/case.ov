@@ -1,0 +1,7 @@
+# HSC-aligned generated Higher Mathematics shape: stationary point of a quadratic.
+package bench.hsc_math_v0_stationary_point
+import math.calculus
+
+scenario hsc_stationary_point uses bench.hsc_math_v0_stationary_point {
+  query FIND ?t WHERE QuadraticExtremum{ a = 2, b = -12, c = 7, t = ?t }
+}

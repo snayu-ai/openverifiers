@@ -1,0 +1,12 @@
+# HSC-aligned generated kinematics shape: nonzero initial velocity and displacement.
+package bench.hsc_kinematics_v0_displacement
+import physics.frames
+
+scenario hsc_displacement uses bench.hsc_kinematics_v0_displacement {
+  entity cart: PointObject
+  entity lab: InertialFrame
+  fact position(cart, lab, 0 s, 0 m)
+  fact velocity(cart, lab, 0 s, 5 m/s)
+  fact constant_acceleration(cart, lab, 0 s, 4 s, 2 m/s^2)
+  query FIND ?s WHERE position(cart, lab, 4 s, ?s)
+}

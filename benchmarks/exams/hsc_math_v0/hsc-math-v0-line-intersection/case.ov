@@ -1,0 +1,8 @@
+# HSC-aligned generated shape: intersect two non-parallel Cartesian lines exactly.
+package bench.hsc_math_v0_line_intersection
+import math.coordinate
+
+scenario hsc_line_intersection uses bench.hsc_math_v0_line_intersection {
+  query FIND ?y WHERE LineIntersection{ a = 2, b = 1, c = -5,
+                                        d = 1, e = -1, f = -1, x = 2, y = ?y }
+}

@@ -1,0 +1,7 @@
+# HSC-aligned generated Higher Mathematics shape: determinant of a 2x2 matrix.
+package bench.hsc_math_v0_determinant
+import math.matrices
+
+scenario hsc_determinant uses bench.hsc_math_v0_determinant {
+  query FIND ?det WHERE Matrix2{ a = 2, b = 1, c = 1, d = -1, determinant = ?det }
+}

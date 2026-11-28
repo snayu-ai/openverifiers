@@ -1,0 +1,11 @@
+# HSC-aligned generated kinematics shape: rest, constant acceleration, final speed.
+package bench.hsc_kinematics_v0_final_velocity
+import physics.frames
+
+scenario hsc_final_velocity uses bench.hsc_kinematics_v0_final_velocity {
+  entity car: PointObject
+  entity road: InertialFrame
+  fact velocity(car, road, 0 s, 0 m/s)
+  fact constant_acceleration(car, road, 0 s, 10 s, 2 m/s^2)
+  query FIND ?v WHERE velocity(car, road, 10 s, ?v)
+}

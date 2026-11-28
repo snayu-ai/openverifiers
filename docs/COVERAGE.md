@@ -1,0 +1,80 @@
+# OpenVerifiers capability coverage
+
+OpenVerifiers never claims broad domain support from a few successful examples.
+A capability is **supported** only when its package contains independently
+reviewed gold cases and rejection cases, all checked in CI. Anything else is
+either **partial** or **unsupported**.
+
+**Approval.** A row marked **(draft)** rests on a library in `drafts/packages/`
+that the founder has not approved (D-025). Its tests run in CI with drafts
+loaded, and its results are provisional; `--strict` never loads it. It becomes
+approved only when the founder signs the packet that moves it to
+`src/openverifiers/packages/` (packet 5 for every draft row below). The
+machine-readable matrix is `coverage/capabilities.toml`; `ov coverage` prints
+it and marks each draft entry.
+
+## Coverage-contract rules
+
+Every supported capability must state:
+
+1. its input form and formal vocabulary;
+2. the context every claim requires;
+3. its allowed models and assumptions;
+4. the result it returns when evidence, context, or a required transform is
+   missing; and
+5. positive, adversarial, and changed-context tests.
+
+The checker must return `UNKNOWN` or reject an unsupported or incomplete
+claim. It must never fill in a missing context implicitly.
+
+## Initial matrix
+
+| Area | Capability | Status | Contract and evidence |
+|---|---|---|---|
+| Mathematics | Exact algebra, units, finite object/geometry constraints and 2×2 linear systems | partial | Existing unit, object and geometry tests, and the draft `math.linear`; syllabus coverage is not yet claimed. |
+| JEE | 2025 answer-key benchmark (30 cases) | partial | At this checkout, strict mode proves 10, returns `UNKNOWN` for 4, and leaves 16 unformalized; it has 0 wrong answers. Draft-allowed mode solves 13, has 1 `UNKNOWN`, and leaves 16 unformalized. Run `ov exam benchmarks/exams/jee2025 --strict` for the reproducible strict result. This is a benchmark, not a syllabus claim. |
+| HSC-aligned Physics | Generated fixed-frame mechanics (11 cases) | partial (draft) | A generated concept suite (drafts loaded; it counts toward no exit criterion) proves final velocity, one-dimensional and planar displacement, one-dimensional and planar fixed-frame Newton-law results, a projectile displacement under declared vertical gravity, impulse-based final velocity, fixed-frame work/energy, a two-body recoil result, fixed-axis torque, and uniform gravity under declared conditions. It is deliberately not presented as an official HSC paper, an answer-key benchmark, or broad HSC coverage. |
+| HSC-aligned Mathematics | Generated matrices, 2×2 systems, quadratics, progressions, coordinate geometry and vectors (9 cases) | partial (draft) | A generated concept suite (drafts loaded; it counts toward no exit criterion) proves one determinant, one non-singular two-variable system, a repeated root, an other-root calculation, one stationary point of a quadratic, one arithmetic-progression sum, one coordinate section calculation, one non-parallel line intersection, and one scalar triple product. It is deliberately not presented as an official HSC paper, an answer-key benchmark, or broad HSC coverage. |
+| Physics | One-dimensional fixed-frame Galilean kinematics | supported slice (draft) | `physics.frames`: body, inertial frame, instant and velocity are mandatory. It proves frame transforms and constant-acceleration velocity/position only when body, frame, start instant and duration match. A body point inherits a rigid body’s velocity only with an explicit non-rotating model in that same frame and instant; tests reject mismatched time, frame and missing model. Different values at the same observation context create an explicit conflict fact. |
+| Physics | One-dimensional fixed-frame Newton’s second law | supported slice (draft) | `physics.fixed_mechanics` proves a net force only from a positive mass and acceleration for the same body, inertial frame, and instant. Mismatched frames and non-positive mass remain `UNKNOWN`. |
+| Physics | One-dimensional fixed-frame momentum and impulse | supported slice (draft) | `physics.fixed_momentum` proves momentum from positive mass and velocity, and applies impulse only for the same body, inertial frame, start instant and duration. Its constant-force rule derives impulse, then the impulse-momentum law derives the final momentum and velocity. Mixed frames and durations remain `UNKNOWN`. |
+| Physics | One-dimensional fixed-frame work and kinetic energy | supported slice (draft) | `physics.fixed_energy` proves kinetic energy from positive mass and velocity, and work from a declared constant net force and positions at the exact start/end of its interval. The work-energy law derives final kinetic energy only in that same frame and interval. Mixed frames and durations remain `UNKNOWN`; incompatible same-context energy values create an explicit conflict fact. |
+| Physics | One-dimensional fixed-frame two-body impulse | supported slice (draft) | `physics.fixed_collisions` derives equal-and-opposite impulses, final velocities, and the equal initial/final pair momentum when both bodies share one frame and interval. A mixed frame remains `UNKNOWN`. |
+| Physics | Scalar fixed-axis rigid-body rotation | supported slice (draft) | `physics.fixed_rotation` derives net torque and angular velocity only from an explicitly fixed axis, rigid body, inertial frame, instant, positive moment of inertia, and angular acceleration. Mixed axes and frames remain `UNKNOWN`. |
+| Physics | One-dimensional fixed-frame uniform gravity | supported slice (draft) | `physics.fixed_gravity` derives constant-acceleration motion and gravitational net force only from a declared signed acceleration, body, inertial frame, start instant and interval; force also requires positive mass. Mixed frames remain `UNKNOWN`. |
+| Physics | Two-dimensional fixed-Cartesian-frame kinematics | supported slice (draft) | `physics.fixed_plane` derives componentwise velocity and position only from a named Cartesian inertial frame, both components, an exact interval, and an explicit constant acceleration. Frame conversion requires declared fixed parallel axes; rotating bases and 3D remain `UNKNOWN`. |
+| Physics | Two-dimensional fixed-Cartesian-frame Newton's second law | supported slice (draft) | `physics.fixed_plane_mechanics` derives both net-force components only from positive mass and both acceleration components at one subject, Cartesian inertial frame and instant. Mixed frames remain `UNKNOWN`. |
+| Physics | Two-dimensional fixed-frame projectile kinematics | supported slice (draft) | `physics.fixed_projectile` turns declared vertical uniform gravity into zero horizontal and signed vertical constant acceleration, then reuses fixed-plane kinematics. It requires one named Cartesian inertial frame, a declared vertical y-axis, initial components, and an exact interval. Mixed frames remain `UNKNOWN`; launch-angle resolution, range/max-height solving, drag, and varying gravity remain unsupported. |
+| Physics | General JEE/HSC Physics | unsupported | Needs topic-by-topic formal models and reviewed gold cases. |
+| Agent gating | Tool/target policy plus hash-bound action intent | partial | A policy result identifies actor, arguments, repository/state/policy versions and evidence references. The policy version is the content hash of its transitive OV source closure plus its repository-contract profile; the Git collector hashes the committed revision, index, worktree and untracked files. The policy still decides only tool/target names; test evidence, semantic requirement checks and an executor are not yet mediated. |
+| Agent requirements | Receipt-backed logical checklist | supported slice (draft) | `agent.checklist` (over the approved `agent.workflow`) can make a plan require named items and derives each missing item unless a receipt names that item and a declared change. `ready(plan)` requires both a policy-valid plan and a complete checklist. This checks formal links only: a host adapter must validate receipt identity and external evidence. |
+| Agent gating | Repository-change contract gate | partial | `authorize_policy_repository_change` combines a bound policy decision and `check_repository_change`, re-collecting live Git state against a policy-owned `POLICY.requirements.json` contract; it authorizes only when both pass. The contract rejects stale intent, a changed contract hash, an agent-supplied weaker contract, an actor or branch outside policy, disallowed or wrong action arguments, missing required evidence kinds, missing required paths, forbidden paths, and changes outside declared paths. A policy can enable a narrow changed-file scan for private-key headers, AWS access keys, and GitHub tokens; it fails closed for oversized or unreadable files but does not claim to find all secrets. It may also require an exact argv test command and language-specific receipts for detected Python, JavaScript/TypeScript, CUDA, Markdown, or OV files; each receipt records argv, result and output hashes and must pass without changing that Git state. The MCP form accepts a receipt from an approved runner, but cannot authenticate raw JSON receipt origin by itself. The adapter does not interpret source or test semantics, sandbox its command, or execute the requested change. |
+
+## Required test families
+
+Every JEE/HSC and agent-gating topic must contain all of these before it is
+advertised as supported:
+
+- correct, independently checked examples;
+- false-but-plausible claims that must not become `PROVEN`;
+- missing-given and missing-context cases;
+- invalid unit, type or scope combinations;
+- changed assumption, model, frame, state or policy cases;
+- held-out cases from a separate source or author.
+
+For an external agent action, the suite also includes altered arguments after
+approval, stale state, missing or forged evidence, retries/timeouts, concurrent
+changes and direct-gate bypass attempts.
+
+## Current safety boundary
+
+`physics.frames` is deliberately only one-dimensional and inertial. It does
+not support rotations, 2D/3D vectors, non-inertial frames, relativity, or
+automatic frame conversion. A calculation across frames requires the named
+`frame_velocity` bridge at the same instant; otherwise it is `UNKNOWN`.
+Constant acceleration is also explicit and frame-bound; a measurement in one
+frame cannot silently seed a calculation in another.
+
+`RigidBody` and `BodyPoint` make the object-owner relationship explicit for
+translation. They do not approximate rotation: without `nonrotating(body,
+frame, instant)`, a point velocity is `UNKNOWN`.
