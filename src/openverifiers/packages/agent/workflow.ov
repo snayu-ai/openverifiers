@@ -19,10 +19,10 @@ predicate forbidden(t: Tool, x: Target) world closed
 predicate needs_approval(t: Tool) world closed
 predicate approver(r: Role) world closed
 predicate approved(p: Plan, i: Number, r: Role) world closed
-predicate approval_given(p: Plan, i: Number) world closed
+predicate approval_given(p: Plan, i: Number) world closed derived
 predicate violation(p: Plan, i: Number) world closed
 predicate violates(p: Plan) world closed
-predicate valid(p: Plan) world closed
+predicate valid(p: Plan) world closed derived
 
 # A step violates the policy if its call is forbidden, or if it needs approval
 # that no approver gave for that step.
@@ -38,7 +38,7 @@ axiom valid_plan(p: Plan): plan(p), not violates(p) -> valid(p)
 predicate request(t: Tool, x: Target) world closed
 predicate refused(t: Tool, x: Target) world closed
 predicate needs_human(t: Tool, x: Target) world closed
-predicate permitted(t: Tool, x: Target) world closed
+predicate permitted(t: Tool, x: Target) world closed derived
 axiom gate_refuse(t: Tool, x: Target): request(t, x), forbidden(t, x) -> refused(t, x)
 axiom gate_human(t: Tool, x: Target):
   request(t, x), not forbidden(t, x), needs_approval(t) -> needs_human(t, x)
@@ -53,8 +53,8 @@ predicate start(s: State) world closed
 predicate goal(s: State) world closed
 predicate horizon(k: Number) world closed
 predicate transition(s: State, t: Tool, x: Target, s2: State) world closed
-predicate reach(s: State, p: Path, n: Number) world closed
-predicate solution(p: Path) world closed
+predicate reach(s: State, p: Path, n: Number) world closed derived
+predicate solution(p: Path) world closed derived
 axiom reach_start(s: State): start(s) -> reach(s, nothing, 0)
 axiom reach_step(s: State, s2: State, p: Path, n: Number, m: Number, k: Number, t: Tool, x: Target):
   reach(s, p, n), horizon(k), n < k, transition(s, t, x, s2), not forbidden(t, x),

@@ -17,12 +17,12 @@ type Receipt
 predicate requires(p: Plan, r: Requirement) world closed
 predicate reported_change(p: Plan, c: Change) world closed
 predicate receipt_for(p: Plan, r: Requirement, c: Change, e: Receipt) world closed
-predicate requirement_satisfied(p: Plan, r: Requirement) world closed
+predicate requirement_satisfied(p: Plan, r: Requirement) world closed derived
 predicate missing_requirement(p: Plan, r: Requirement) world closed
 predicate requirements_incomplete(p: Plan) world closed
-predicate has_requirements(p: Plan) world closed
-predicate requirements_complete(p: Plan) world closed
-predicate ready(p: Plan) world closed
+predicate has_requirements(p: Plan) world closed derived
+predicate requirements_complete(p: Plan) world closed derived
+predicate ready(p: Plan) world closed derived
 axiom receipt_satisfies_requirement(p: Plan, r: Requirement, c: Change, e: Receipt):
   requires(p, r), reported_change(p, c), receipt_for(p, r, c, e) -> requirement_satisfied(p, r)
 axiom required_item_missing(p: Plan, r: Requirement):
