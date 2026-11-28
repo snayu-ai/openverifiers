@@ -8,7 +8,7 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAFTS = Settings(drafts=True)          # an unapproved draft until packet 5
+DRAFTS = Settings(drafts=True)          # an unapproved draft (packet 5 held it)
 
 
 def test_fixed_plane_mechanics_requires_full_context() -> None:

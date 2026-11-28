@@ -1,12 +1,21 @@
-# physics.fixed_plane_mechanics: Newton's second law in a fixed Cartesian frame.
-package physics.fixed_plane_mechanics @0.1
+# physics.fixed_plane_mechanics: Newton's second law in a Cartesian frame.
+#
+# The net force is single-valued per body, frame and instant (by component),
+# so a stated force that disagrees with m a is INCONSISTENT.
+package physics.fixed_plane_mechanics @0.2
 import physics.fixed_plane
 import physics.fixed_mechanics
 
-predicate planar_net_force(o: PointObject, f: CartesianFrame, at: Time,
+predicate planar_net_force(o: Body, f: CartesianFrame, at: Time,
                            fx: Force, fy: Force) world open
+predicate planar_net_force_x(o: Body, f: CartesianFrame, at: Time) -> Force world open
+predicate planar_net_force_y(o: Body, f: CartesianFrame, at: Time) -> Force world open
 
-law planar_newton_second_law(o: PointObject, f: CartesianFrame, at: Time,
+definition net_force_components(o: Body, f: CartesianFrame, at: Time, fx, fy: Force):
+  planar_net_force(o, f, at, fx, fy)
+  -> planar_net_force_x(o, f, at, fx), planar_net_force_y(o, f, at, fy)
+
+law planar_newton_second_law(o: Body, f: CartesianFrame, at: Time,
                              m: Mass, ax, ay: Accel):
   mass(o, m), m > 0 kg, planar_acceleration(o, f, at, ax, ay)
   -> planar_net_force(o, f, at, m * ax, m * ay)

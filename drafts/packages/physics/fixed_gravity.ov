@@ -1,31 +1,21 @@
-# physics.fixed_gravity: one-dimensional uniform gravity in a named inertial frame.
+# physics.fixed_gravity: free fall in uniform gravity, in a named inertial frame.
 #
-# `g` is a signed acceleration in the chosen coordinate direction.  This is a
-# model of a body whose net acceleration is uniform gravity over the declared
-# interval; drag, rotation, varying fields, and a change of reference frame are
-# deliberately not folded into it.
-package physics.fixed_gravity @0.1
+# uniform_gravity(o, f, start, duration) = g states a modelling assumption:
+# over [start, start + duration) the only force on o is uniform gravity, so o's
+# acceleration in f is g (a signed value along the frame's axis). Drag,
+# rotation, varying fields and a change of frame are not part of it. The force
+# m g is not a separate law: Newton's second law (physics.fixed_mechanics)
+# gives it from the acceleration.
+package physics.fixed_gravity @0.2
 import physics.fixed_mechanics
 
-predicate uniform_gravity(o: PointObject, f: InertialFrame, start: Time,
-                          duration: Time, g: Accel) world open
-predicate gravitational_net_force(o: PointObject, f: InertialFrame, at: Time,
-                                  force: Force) world open
+predicate uniform_gravity(o: Body, f: InertialFrame, start: Time, duration: Time)
+  -> Accel world open
 
-# Uniform gravity supplies the existing fixed-frame kinematics rule with an
-# explicitly named signed acceleration.  It does not infer a value for g from
-# positions or velocities.
-definition uniform_gravity_is_constant_acceleration(o: PointObject, f: InertialFrame,
-                                                     start, duration: Time, g: Accel):
-  uniform_gravity(o, f, start, duration, g)
+definition free_fall_is_constant_acceleration(o: Body, f: InertialFrame,
+                                              start, duration: Time, g: Accel):
+  uniform_gravity(o, f, start, duration, g), duration > 0 s
   -> constant_acceleration(o, f, start, duration, g)
-
-# At the declared start instant, the same model states the gravitational net
-# force.  Positive mass remains a necessary applicability condition.
-law uniform_gravity_force(o: PointObject, f: InertialFrame, start, duration: Time,
-                          m: Mass, g: Accel):
-  mass(o, m), m > 0 kg, uniform_gravity(o, f, start, duration, g)
-  -> gravitational_net_force(o, f, start, m * g)
 
 test uniform_gravity_derives_fixed_frame_motion {
   scenario falling_stone uses physics.fixed_gravity {
@@ -46,7 +36,7 @@ test uniform_gravity_derives_force_with_positive_mass {
     fact mass(stone, 2 kg)
     fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
   }
-  query FIND ?force WHERE gravitational_net_force(stone, ground, 0 s, ?force)
+  query FIND ?force WHERE net_force(stone, ground, 0 s, ?force)
   expect PROVEN -19.6 N
 }
 
@@ -57,7 +47,7 @@ test gravity_does_not_cross_reference_frames {
     fact mass(stone, 2 kg)
     fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
   }
-  query PROVE gravitational_net_force(stone, train, 0 s, -19.6 N)
+  query PROVE net_force(stone, train, 0 s, -19.6 N)
   expect UNKNOWN
 }
 
@@ -67,6 +57,6 @@ test gravity_force_requires_positive_mass {
     entity ground: InertialFrame
     fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
   }
-  query PROVE gravitational_net_force(stone, ground, 0 s, -19.6 N)
+  query PROVE net_force(stone, ground, 0 s, -19.6 N)
   expect UNKNOWN
 }

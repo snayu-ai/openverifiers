@@ -1,44 +1,38 @@
 # physics.fixed_energy: one-dimensional work and kinetic energy in a named frame.
 #
-# Kinetic energy depends on the measured velocity, so it is frame-specific.
-# Work here is only the work of a declared constant *net* force over a stated
-# displacement in one inertial frame and interval. This small slice does not
-# model individual forces, potential energy, rotations or variable forces.
-package physics.fixed_energy @0.1
+# Kinetic energy depends on the measured velocity, so it is frame-specific and
+# single-valued per body, frame and instant. Work here is the work of a stated
+# constant net force on a particle over its displacement in one frame and
+# interval (for an extended body, F times the centre of mass's displacement is
+# not the net work, so the rule is for particles only). The
+# work-energy theorem is not stated: it follows from Newton's second law
+# (physics.fixed_mechanics) and the kinematics, so a final energy comes from
+# the final velocity. This slice has no potential energy and no variable forces.
+#
+# Kinetic energy is ½ m v² for a particle, and for a rigid body that does not
+# rotate (v is the centre of mass's velocity). A rotating rigid body also has
+# ½ I ω² (physics.fixed_rotation); without that model its energy is unknown.
+package physics.fixed_energy @0.2
 import physics.fixed_momentum
 
-predicate kinetic_energy(o: PointObject, f: InertialFrame, at: Time, energy: Energy) world open
-predicate kinetic_energy_conflict(o: PointObject, f: InertialFrame, at: Time) world open
-predicate net_work(o: PointObject, f: InertialFrame, start: Time,
-                   duration: Time, work: Energy) world open
+predicate kinetic_energy(o: Body, f: InertialFrame, at: Time) -> Energy world open
+predicate net_work(o: Body, f: InertialFrame, start: Time, duration: Time) -> Energy world open
 
-definition kinetic_energy_from_velocity(o: PointObject, f: InertialFrame, at: Time,
+definition kinetic_energy_of_a_particle(o: PointObject, f: InertialFrame, at: Time,
                                         m: Mass, v: Velocity):
   mass(o, m), m > 0 kg, velocity(o, f, at, v)
   -> kinetic_energy(o, f, at, m * v * v / 2)
 
-definition conflicting_kinetic_energy(o: PointObject, f: InertialFrame, at: Time,
-                                      left, right: Energy):
-  kinetic_energy(o, f, at, left), kinetic_energy(o, f, at, right), left != right
-  -> kinetic_energy_conflict(o, f, at)
+definition kinetic_energy_of_a_nonrotating_rigid_body(b: RigidBody, f: InertialFrame,
+                                                      at: Time, m: Mass, v: Velocity):
+  mass(b, m), m > 0 kg, velocity(b, f, at, v), nonrotating(b, f, at)
+  -> kinetic_energy(b, f, at, m * v * v / 2)
 
-# `constant_net_force` comes from physics.fixed_momentum. A position at the
-# exact end instant `start + duration` is necessary; a position merely nearby
-# in time cannot supply the displacement for this work claim.
-definition work_from_constant_net_force(o: PointObject, f: InertialFrame,
-                                        start, duration: Time, force: Force,
-                                        x0, x1: Length):
-  constant_net_force(o, f, start, duration, force), position(o, f, start, x0),
-  position(o, f, start + duration, x1)
+definition work_of_a_constant_net_force(o: PointObject, f: InertialFrame, start, duration: Time,
+                                        force: Force, x0, x1: Length):
+  constant_net_force(o, f, start, duration, force), duration > 0 s,
+  position(o, f, start, x0), position(o, f, start + duration, x1)
   -> net_work(o, f, start, duration, force * (x1 - x0))
-
-# Work-energy is an empirical law in this one-dimensional net-force model.
-# It transfers neither a work value nor an initial kinetic-energy value across
-# frames or intervals.
-law work_energy(o: PointObject, f: InertialFrame, start, duration: Time,
-                initial: Energy, work: Energy):
-  kinetic_energy(o, f, start, initial), net_work(o, f, start, duration, work)
-  -> kinetic_energy(o, f, start + duration, initial + work)
 
 test fixed_frame_work_energy {
   scenario cart_work uses physics.fixed_energy {
@@ -87,10 +81,9 @@ test work_energy_requires_the_exact_interval {
 }
 
 # This is deliberately physically inconsistent: a 4 N net force on 2 kg for
-# 5 s changes 3 m/s to 13 m/s, but the stated 5 m displacement implies only
-# 20 J of work. Both derivation paths are kept visible and the package marks
-# the incompatible final kinetic-energy values at their shared context.
-test inconsistent_work_and_velocity_are_marked {
+# 5 s moves the cart from 1 m to 41 m, but the scenario states 6 m. The two
+# positions clash at one body, frame and instant, so no energy is reported.
+test inconsistent_work_and_velocity_block {
   scenario inconsistent_work_energy uses physics.fixed_energy {
     entity cart: PointObject
     entity lab: InertialFrame
@@ -100,8 +93,31 @@ test inconsistent_work_and_velocity_are_marked {
     fact position(cart, lab, 5 s, 6 m)
     fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
   }
-  query PROVE kinetic_energy_conflict(cart, lab, 5 s)
-  expect PROVEN
-  query PROVE velocity_conflict(cart, lab, 5 s)
+  query FIND ?final WHERE kinetic_energy(cart, lab, 5 s, ?final)
+  expect INCONSISTENT
+}
+
+# A rigid body's kinetic energy is not ½ m v² of its centre of mass unless it
+# does not rotate; without a rotation model it stays unknown.
+test rigid_body_energy_needs_a_rotation_model {
+  scenario rolling_drum uses physics.fixed_energy {
+    entity drum: RigidBody
+    entity lab: InertialFrame
+    fact mass(drum, 2 kg)
+    fact velocity(drum, lab, 0 s, 3 m/s)
+  }
+  query PROVE kinetic_energy(drum, lab, 0 s, 9 J)
   expect UNKNOWN
+}
+
+test nonrotating_rigid_body_energy {
+  scenario sliding_crate uses physics.fixed_energy {
+    entity crate: RigidBody
+    entity lab: InertialFrame
+    fact mass(crate, 2 kg)
+    fact velocity(crate, lab, 0 s, 3 m/s)
+    fact nonrotating(crate, lab, 0 s)
+  }
+  query FIND ?e WHERE kinetic_energy(crate, lab, 0 s, ?e)
+  expect PROVEN 9 J
 }

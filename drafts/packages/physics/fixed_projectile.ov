@@ -1,21 +1,21 @@
-# physics.fixed_projectile: projectile motion in one fixed Cartesian frame.
+# physics.fixed_projectile: projectile motion in one Cartesian frame.
 #
-# The frame's y coordinate is declared by the caller to be the vertical
-# coordinate.  `vertical_uniform_gravity` is an explicit model over one named
-# interval: it supplies zero horizontal and signed vertical acceleration.  It
-# does not infer gravity from measurements, resolve a launch angle, or move a
-# result into another frame.
-package physics.fixed_projectile @0.1
+# The caller declares that the frame's y axis is vertical.
+# vertical_uniform_gravity(o, f, start, duration) = g_y states a modelling
+# assumption over [start, start + duration): the only force on o is uniform
+# gravity along y, so its acceleration is (0, g_y). It does not infer gravity
+# from measurements, resolve a launch angle, or move a result into another
+# frame.
+package physics.fixed_projectile @0.2
 import physics.fixed_plane
 
-predicate vertical_uniform_gravity(o: PointObject, f: CartesianFrame, start: Time,
-                                   duration: Time, g_y: Accel) world open
+predicate vertical_uniform_gravity(o: Body, f: CartesianFrame, start: Time, duration: Time)
+  -> Accel world open
 
-definition vertical_gravity_is_constant_planar_acceleration(o: PointObject,
-                                                            f: CartesianFrame,
+definition vertical_gravity_is_constant_planar_acceleration(o: Body, f: CartesianFrame,
                                                             start, duration: Time,
                                                             g_y: Accel):
-  vertical_uniform_gravity(o, f, start, duration, g_y)
+  vertical_uniform_gravity(o, f, start, duration, g_y), duration > 0 s
   -> constant_planar_acceleration(o, f, start, duration, 0 m/s^2, g_y)
 
 test projectile_position_in_one_fixed_frame {

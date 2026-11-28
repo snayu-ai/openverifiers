@@ -7,7 +7,7 @@
 [capabilities.physics_frames]
 status = "supported"
 title = "One-dimensional fixed-frame Galilean kinematics"
-contexts = ["subject", "reference frame", "instant", "units", "inertial-frame model", "explicit constant-acceleration duration", "explicit non-rotating rigid-body model", "same-context conflict detection"]
+contexts = ["subject", "reference frame", "instant", "units", "inertial-frame model", "explicit constant-acceleration duration", "explicit non-rotating rigid-body model", "single-valued per context (a conflict is INCONSISTENT)", "frame tree (a cycle blocks the transform)", "positive interval length", "rigid body = centre of mass"]
 evidence = ["drafts/packages/physics/frames.ov", "tests/v1/test_physics_frames.py"]
 exclusions = ["2D/3D vectors", "rotating or non-inertial frames", "relativity", "automatic frame conversion", "acceleration inferred from measurements", "rotational point velocities"]
 
@@ -16,47 +16,47 @@ status = "supported"
 title = "One-dimensional fixed-frame Newton's second law"
 contexts = ["subject", "inertial reference frame", "instant", "positive mass", "acceleration", "force", "units"]
 evidence = ["drafts/packages/physics/fixed_mechanics.ov", "tests/v1/test_physics_fixed_mechanics.py"]
-exclusions = ["work-energy", "momentum conservation", "rotational dynamics", "non-inertial frames", "relativity"]
+exclusions = ["individual-force composition", "rotational dynamics", "non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_momentum]
 status = "supported"
 title = "One-dimensional fixed-frame momentum and impulse"
-contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "declared constant net force", "units"]
+contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "declared constant net force", "impulse-momentum as a consequence of Newton's second law", "units"]
 evidence = ["drafts/packages/physics/fixed_momentum.ov", "tests/v1/test_physics_fixed_momentum.py"]
 exclusions = ["momentum conservation for multi-body systems", "variable force", "work-energy", "rotational dynamics", "non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_energy]
 status = "supported"
 title = "One-dimensional fixed-frame work and kinetic energy"
-contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "start and end positions", "declared constant net force", "units"]
+contexts = ["subject", "inertial reference frame", "start instant", "duration", "positive mass", "velocity", "start and end positions", "declared constant net force", "kinetic energy of particles, non-rotating rigid bodies and fixed-axis rotation", "work-energy derived, not stated", "units"]
 evidence = ["drafts/packages/physics/fixed_energy.ov", "tests/v1/test_physics_fixed_energy.py"]
 exclusions = ["potential energy", "individual-force work", "variable force", "momentum conservation", "rotational dynamics", "non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_collisions]
 status = "supported"
 title = "One-dimensional fixed-frame two-body impulse and momentum conservation"
-contexts = ["left and right bodies", "inertial reference frame", "start instant", "duration", "positive masses", "initial velocities", "declared equal-and-opposite internal impulse", "units"]
+contexts = ["left and right bodies", "inertial reference frame", "start instant", "duration", "positive masses", "initial velocities", "declared isolated pair over the interval (an external force contradicts it)", "two distinct bodies", "units"]
 evidence = ["drafts/packages/physics/fixed_collisions.ov", "tests/v1/test_physics_fixed_collisions.py"]
 exclusions = ["external forces", "three or more bodies", "energy conservation", "rotational dynamics", "non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_rotation]
 status = "supported"
 title = "Scalar fixed-axis rigid-body rotation"
-contexts = ["rigid body", "declared rotation axis", "inertial reference frame", "instant", "positive moment of inertia", "angular acceleration", "declared fixed axis", "units"]
+contexts = ["rigid body", "declared rotation axis", "inertial reference frame", "instant", "positive moment of inertia", "angular velocity and acceleration in rad/s (written s^-1)", "declared fixed axis", "nonrotating checked against spin", "kinetic energy ½ I ω² about the fixed axis", "units"]
 evidence = ["drafts/packages/physics/fixed_rotation.ov", "tests/v1/test_physics_fixed_rotation.py"]
 exclusions = ["rotating axes", "3D angular vectors", "orientation geometry", "non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_gravity]
 status = "supported"
 title = "One-dimensional fixed-frame uniform gravity"
-contexts = ["subject", "inertial reference frame", "start instant", "explicit duration", "signed coordinate-direction acceleration", "positive mass for force", "uniform-gravity-only model", "units"]
+contexts = ["subject", "inertial reference frame", "start instant", "explicit duration", "signed coordinate-direction acceleration", "free fall: gravity is the only force", "force m g from Newton's second law", "units"]
 evidence = ["drafts/packages/physics/fixed_gravity.ov", "tests/v1/test_physics_fixed_gravity.py"]
 exclusions = ["2D/3D fields", "potential energy", "drag", "varying gravity", "rotating or non-inertial frames", "relativity"]
 
 [capabilities.physics_fixed_plane]
 status = "supported"
 title = "Two-dimensional fixed-Cartesian-frame kinematics"
-contexts = ["subject", "named Cartesian inertial frame", "instant", "both position and velocity components", "explicit constant-acceleration duration", "parallel fixed axes for frame transformation", "units"]
+contexts = ["subject", "named Cartesian inertial frame", "instant", "both position and velocity components", "explicit constant-acceleration duration", "parallel fixed axes for frame transformation", "planar frames are not 1D frames", "single-valued per context, by component", "units"]
 evidence = ["drafts/packages/physics/fixed_plane.ov", "tests/v1/test_physics_fixed_plane.py"]
 exclusions = ["rotating or changing coordinate bases", "3D vectors", "variable acceleration", "forces and energy", "non-inertial frames", "relativity"]
 

@@ -8,6 +8,6 @@ scenario hsc_fixed_axis_torque uses bench.hsc_kinematics_v0_fixed_axis_torque {
   entity lab: InertialFrame
   fact fixed_axis(wheel, axle, lab)
   fact moment_of_inertia(wheel, axle, 4 kg*m^2)
-  fact angular_acceleration(wheel, axle, lab, 0 s, 3 Hz/s)
+  fact angular_acceleration(wheel, axle, lab, 0 s, 3 s^-2)
   query FIND ?torque WHERE net_torque(wheel, axle, lab, 0 s, ?torque)
 }

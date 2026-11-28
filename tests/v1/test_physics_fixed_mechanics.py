@@ -8,7 +8,7 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAFTS = Settings(drafts=True)          # an unapproved draft until packet 5
+DRAFTS = Settings(drafts=True)          # an unapproved draft (packet 5 held it)
 
 
 def test_fixed_mechanics_requires_the_full_observation_context() -> None:
@@ -17,5 +17,7 @@ def test_fixed_mechanics_requires_the_full_observation_context() -> None:
         ("FIND ?force WHERE net_force(cart, lab, 0 s, ?force)", "PROVEN"),
         ("PROVE net_force(cart, lab, 0 s, 18 N)", "UNKNOWN"),
         ("PROVE net_force(cart, lab, 0 s, -18 N)", "UNKNOWN"),
+        ("FIND ?v WHERE velocity(cart, lab, 5 s, ?v)", "PROVEN"),
+        ("FIND ?force WHERE net_force(cart, lab, 0 s, ?force)", "INCONSISTENT"),
     ]
     assert not result.failed

@@ -9,7 +9,8 @@ def test_capability_manifest_is_valid_and_explicit_about_context() -> None:
     entries = load()
     assert entries["physics_frames"]["status"] == "supported"
     assert "reference frame" in entries["physics_frames"]["contexts"]
-    assert "same-context conflict detection" in entries["physics_frames"]["contexts"]
+    assert ("single-valued per context (a conflict is INCONSISTENT)"
+            in entries["physics_frames"]["contexts"])
     assert entries["physics_fixed_mechanics"]["status"] == "supported"
     assert "positive mass" in entries["physics_fixed_mechanics"]["contexts"]
     assert entries["physics_fixed_momentum"]["status"] == "supported"

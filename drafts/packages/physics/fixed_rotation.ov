@@ -1,44 +1,86 @@
-# physics.fixed_rotation: scalar rigid-body rotation about a declared fixed axis.
+# physics.fixed_rotation: rotation of a rigid body about an axis fixed in a frame.
 #
-# Rotation is not imported from a body's linear motion. Every angular value
-# names the rigid body, the axis, the inertial frame and the instant. The axis
-# must be explicitly declared fixed in that frame; rotating axes, vectors and
-# 3D orientation remain outside this first slice.
-package physics.fixed_rotation @0.1
-import physics.frames
+# Every rotational quantity names the body, the axis, the inertial frame (the
+# axis is fixed in it) and the instant, and is single-valued there. Angular
+# rates are radians per second, written s^-1 (and s^-2): Hz counts cycles, and
+# a rate in revolutions per second must be multiplied by 2π first. Results are
+# shown in the unit of their dimension, so an angular velocity of 2 s^-1 is
+# printed "2 Hz" and a torque prints in J (= N m): read both as rad/s and N m.
+package physics.fixed_rotation @0.2
+import physics.fixed_energy
 
 type RotationAxis
 
+# fixed_axis(b, axis, f): every point of the axis is at rest in f, and b turns
+# about it (a frame sliding along the axis is not one where it is fixed).
 predicate fixed_axis(body: RigidBody, axis: RotationAxis, f: InertialFrame) world open
-predicate moment_of_inertia(body: RigidBody, axis: RotationAxis,
-                            inertia: MomentOfInertia) world open
+predicate moment_of_inertia(body: RigidBody, axis: RotationAxis) -> MomentOfInertia world open
 predicate angular_velocity(body: RigidBody, axis: RotationAxis, f: InertialFrame,
-                          at: Time, omega: Frequency) world open
+                          at: Time) -> AngularVelocity world open
 predicate angular_acceleration(body: RigidBody, axis: RotationAxis, f: InertialFrame,
-                              at: Time, alpha: AngularAcceleration) world open
+                              at: Time) -> AngularAcceleration world open
+# A modelling assumption over [start, start + duration).
 predicate constant_angular_acceleration(body: RigidBody, axis: RotationAxis,
-                                        f: InertialFrame, start: Time,
-                                        duration: Time, alpha: AngularAcceleration) world open
+                                        f: InertialFrame, start: Time, duration: Time)
+  -> AngularAcceleration world open
 predicate net_torque(body: RigidBody, axis: RotationAxis, f: InertialFrame,
-                     at: Time, torque: Torque) world open
+                     at: Time) -> Torque world open
 
-# Newton's rotational second law, restricted to a scalar fixed-axis model.
-# Positive inertia is a stated applicability condition, so a missing or
-# nonphysical inertia never produces a torque claim.
-law rotational_second_law(body: RigidBody, axis: RotationAxis, f: InertialFrame,
+# τ = I α about a fixed axis follows from Newton's second law for a rigid body
+# whose internal forces are central. Like impulse-momentum, it is a consequence
+# stated as a rule (kind `axiom`); the `law`s are Newton's second and third laws.
+axiom rotational_second_law(body: RigidBody, axis: RotationAxis, f: InertialFrame,
                           at: Time, inertia: MomentOfInertia,
                           alpha: AngularAcceleration):
   fixed_axis(body, axis, f), moment_of_inertia(body, axis, inertia), inertia > 0 kg*m^2,
   angular_acceleration(body, axis, f, at, alpha)
   -> net_torque(body, axis, f, at, inertia * alpha)
 
+definition angular_acceleration_at_interval_start(body: RigidBody, axis: RotationAxis,
+                                                  f: InertialFrame, start, duration: Time,
+                                                  alpha: AngularAcceleration):
+  fixed_axis(body, axis, f), constant_angular_acceleration(body, axis, f, start, duration, alpha),
+  duration > 0 s
+  -> angular_acceleration(body, axis, f, start, alpha)
+
 definition angular_velocity_after_constant_acceleration(body: RigidBody, axis: RotationAxis,
                                                         f: InertialFrame, start, duration: Time,
-                                                        omega: Frequency,
+                                                        omega: AngularVelocity,
                                                         alpha: AngularAcceleration):
   fixed_axis(body, axis, f), angular_velocity(body, axis, f, start, omega),
-  constant_angular_acceleration(body, axis, f, start, duration, alpha)
+  constant_angular_acceleration(body, axis, f, start, duration, alpha), duration > 0 s
   -> angular_velocity(body, axis, f, start + duration, omega + alpha * duration)
+
+# A body declared nonrotating in f has no angular velocity about any axis in f,
+# so a stated or derived nonzero one is INCONSISTENT with that assumption.
+definition nonrotating_body_has_no_spin(body: RigidBody, axis: RotationAxis,
+                                        f: InertialFrame, at: Time, omega: AngularVelocity):
+  nonrotating(body, f, at), angular_velocity(body, axis, f, at, omega)
+  -> angular_velocity(body, axis, f, at, 0 s^-1)
+
+# A nonrotating body on a fixed axis is at rest about it: ω = 0 even when no
+# angular velocity is stated (so motion from rest can start from it).
+definition nonrotating_body_on_a_fixed_axis(body: RigidBody, axis: RotationAxis,
+                                            f: InertialFrame, at: Time):
+  nonrotating(body, f, at), fixed_axis(body, axis, f)
+  -> angular_velocity(body, axis, f, at, 0 s^-1)
+
+# An axis fixed in two frames means the two frames are at rest relative to each
+# other; a stated relative velocity says otherwise and is INCONSISTENT.
+definition an_axis_is_fixed_in_one_rest_frame(body: RigidBody, axis: RotationAxis,
+                                              f1, f2: InertialFrame):
+  fixed_axis(body, axis, f1), fixed_axis(body, axis, f2), f1 != f2
+  -> relative_velocity(f1, f2, 0 m/s)
+
+# About an axis fixed in the frame, a rigid body's kinetic energy is ½ I ω²
+# with I about that axis (it includes the centre of mass's motion).
+definition kinetic_energy_about_a_fixed_axis(body: RigidBody, axis: RotationAxis,
+                                             f: InertialFrame, at: Time,
+                                             inertia: MomentOfInertia,
+                                             omega: AngularVelocity):
+  fixed_axis(body, axis, f), moment_of_inertia(body, axis, inertia), inertia > 0 kg*m^2,
+  angular_velocity(body, axis, f, at, omega)
+  -> kinetic_energy(body, f, at, inertia * omega * omega / 2)
 
 test fixed_axis_torque {
   scenario wheel_torque uses physics.fixed_rotation {
@@ -47,10 +89,10 @@ test fixed_axis_torque {
     entity lab: InertialFrame
     fact fixed_axis(wheel, axle, lab)
     fact moment_of_inertia(wheel, axle, 4 kg*m^2)
-    fact angular_acceleration(wheel, axle, lab, 0 s, 3 Hz/s)
+    fact angular_acceleration(wheel, axle, lab, 0 s, 3 s^-2)
   }
   query FIND ?torque WHERE net_torque(wheel, axle, lab, 0 s, ?torque)
-  expect PROVEN 12 J
+  expect PROVEN 12 N*m
 }
 
 test fixed_axis_angular_velocity {
@@ -59,11 +101,11 @@ test fixed_axis_angular_velocity {
     entity axle: RotationAxis
     entity lab: InertialFrame
     fact fixed_axis(wheel, axle, lab)
-    fact angular_velocity(wheel, axle, lab, 0 s, 2 Hz)
-    fact constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 Hz/s)
+    fact angular_velocity(wheel, axle, lab, 0 s, 2 s^-1)
+    fact constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 s^-2)
   }
   query FIND ?omega WHERE angular_velocity(wheel, axle, lab, 4 s, ?omega)
-  expect PROVEN 14 Hz
+  expect PROVEN 14 s^-1
 }
 
 test rotation_does_not_cross_axes_or_frames {
@@ -73,8 +115,78 @@ test rotation_does_not_cross_axes_or_frames {
     entity lab, train: InertialFrame
     fact fixed_axis(wheel, axle, lab)
     fact moment_of_inertia(wheel, axle, 4 kg*m^2)
-    fact angular_acceleration(wheel, spindle, train, 0 s, 3 Hz/s)
+    fact angular_acceleration(wheel, spindle, train, 0 s, 3 s^-2)
   }
-  query PROVE net_torque(wheel, axle, lab, 0 s, 12 J)
+  query PROVE net_torque(wheel, axle, lab, 0 s, 12 N*m)
   expect UNKNOWN
+}
+
+test fixed_axis_kinetic_energy {
+  scenario spinning_wheel uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact moment_of_inertia(wheel, axle, 4 kg*m^2)
+    fact angular_velocity(wheel, axle, lab, 0 s, 3 s^-1)
+  }
+  query FIND ?e WHERE kinetic_energy(wheel, lab, 0 s, ?e)
+  expect PROVEN 18 J
+}
+
+# A nonzero spin contradicts a nonrotating assumption at the same instant.
+test spin_contradicts_nonrotating {
+  scenario spinning_but_nonrotating uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact nonrotating(wheel, lab, 0 s)
+    fact angular_velocity(wheel, axle, lab, 0 s, 3 s^-1)
+  }
+  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 0 s, ?w)
+  expect INCONSISTENT
+}
+
+# The nonrotating check needs no fixed axis: any stated spin contradicts it.
+test spin_without_a_fixed_axis_contradicts_nonrotating {
+  scenario free_spin uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact nonrotating(wheel, lab, 0 s)
+    fact angular_velocity(wheel, axle, lab, 0 s, 3 s^-1)
+  }
+  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 0 s, ?w)
+  expect INCONSISTENT
+}
+
+# One axis cannot be fixed in two frames that move relative to each other.
+test an_axis_fixed_in_two_moving_frames_is_inconsistent {
+  scenario two_rest_frames uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab, train: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact fixed_axis(wheel, axle, train)
+    fact moment_of_inertia(wheel, axle, 4 kg*m^2)
+    fact angular_velocity(wheel, axle, lab, 0 s, 3 s^-1)
+    fact frame_velocity(train, lab, 0 s, 5 m/s)
+  }
+  query FIND ?e WHERE kinetic_energy(wheel, lab, 0 s, ?e)
+  expect INCONSISTENT
+}
+
+# Review round 2 (R1): a nonrotating body on a fixed axis starts from rest.
+test spin_up_from_rest {
+  scenario spin_up uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact nonrotating(wheel, lab, 0 s)
+    fact constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 s^-2)
+  }
+  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 4 s, ?w)
+  expect PROVEN 12 s^-1
 }

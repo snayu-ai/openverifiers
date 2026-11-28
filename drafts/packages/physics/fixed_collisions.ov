@@ -1,32 +1,35 @@
-# physics.fixed_collisions: one-dimensional two-body impulse interactions in a frame.
+# physics.fixed_collisions: an isolated two-body interaction in one frame.
 #
-# A conserved total is meaningful only after both individual momenta are stated
-# in the same inertial frame and at the same instant. This package models an
-# isolated two-body interaction by one internal impulse: body `left` receives
-# it and body `right` receives its negative over the same interval.
-package physics.fixed_collisions @0.1
+# internal_impulse_pair(left, right, f, start, duration) = J states a modelling
+# assumption: over [start, start + duration) the two bodies are isolated, and
+# their only impulses are each other's. So `left` receives J and `right`
+# receives -J (Newton's third law), and these are their *net* impulses. A net
+# impulse is single-valued, so an external force stated on either body over
+# that interval contradicts the isolation and makes the scenario INCONSISTENT.
+# The two bodies must be different.
+#
+# A total is meaningful only when both momenta are in one frame at one instant.
+package physics.fixed_collisions @0.2
 import physics.fixed_momentum
 
-predicate internal_impulse_pair(left: PointObject, right: PointObject, f: InertialFrame,
-                                start: Time, duration: Time, impulse: Momentum) world open
-predicate pair_momentum(left: PointObject, right: PointObject, f: InertialFrame,
-                        at: Time, total: Momentum) world open
+predicate internal_impulse_pair(left: Body, right: Body, f: InertialFrame,
+                                start: Time, duration: Time) -> Momentum world open
+predicate pair_momentum(left: Body, right: Body, f: InertialFrame, at: Time)
+  -> Momentum world open
 
-definition action_reaction_impulse_left(left: PointObject, right: PointObject,
-                                        f: InertialFrame, start, duration: Time,
-                                        impulse: Momentum):
-  internal_impulse_pair(left, right, f, start, duration, impulse)
+law action_reaction_impulse_left(left, right: Body, f: InertialFrame, start, duration: Time,
+                                 impulse: Momentum):
+  internal_impulse_pair(left, right, f, start, duration, impulse), left != right
   -> net_impulse(left, f, start, duration, impulse)
 
-definition action_reaction_impulse_right(left: PointObject, right: PointObject,
-                                         f: InertialFrame, start, duration: Time,
-                                         impulse: Momentum):
-  internal_impulse_pair(left, right, f, start, duration, impulse)
+law action_reaction_impulse_right(left, right: Body, f: InertialFrame, start, duration: Time,
+                                  impulse: Momentum):
+  internal_impulse_pair(left, right, f, start, duration, impulse), left != right
   -> net_impulse(right, f, start, duration, -impulse)
 
-definition total_pair_momentum(left: PointObject, right: PointObject, f: InertialFrame,
-                               at: Time, first, second: Momentum):
-  momentum(left, f, at, first), momentum(right, f, at, second)
+definition total_pair_momentum(left, right: Body, f: InertialFrame, at: Time,
+                               first, second: Momentum):
+  momentum(left, f, at, first), momentum(right, f, at, second), left != right
   -> pair_momentum(left, right, f, at, first + second)
 
 test fixed_frame_internal_impulse_conserves_total_momentum {
@@ -59,4 +62,32 @@ test pair_momentum_does_not_mix_frames {
   }
   query PROVE pair_momentum(left, right, lab, 2 s, 12 kg*m/s)
   expect UNKNOWN
+}
+
+# A body cannot be its own partner.
+test a_body_is_not_its_own_pair {
+  scenario self_pair uses physics.fixed_collisions {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 1 m/s)
+    fact internal_impulse_pair(cart, cart, lab, 0 s, 2 s, 4 kg*m/s)
+  }
+  query PROVE net_impulse(cart, lab, 0 s, 2 s, 4 kg*m/s)
+  expect UNKNOWN
+}
+
+# An external force on one body over the interval contradicts the isolation.
+test an_external_force_contradicts_the_isolation {
+  scenario pushed_pair uses physics.fixed_collisions {
+    entity left, right: PointObject
+    entity lab: InertialFrame
+    fact mass(left, 2 kg)
+    fact mass(right, 3 kg)
+    fact velocity(left, lab, 0 s, 0 m/s)
+    fact internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)
+    fact constant_net_force(left, lab, 0 s, 2 s, 1 N)
+  }
+  query FIND ?v WHERE velocity(left, lab, 2 s, ?v)
+  expect INCONSISTENT
 }

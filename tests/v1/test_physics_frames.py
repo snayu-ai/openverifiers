@@ -8,7 +8,7 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAFTS = Settings(drafts=True)          # an unapproved draft until packet 5
+DRAFTS = Settings(drafts=True)          # an unapproved draft (packet 5 held it)
 
 
 def test_frame_package_accepts_only_the_declared_transform_context() -> None:
@@ -19,11 +19,17 @@ def test_frame_package_accepts_only_the_declared_transform_context() -> None:
         ("PROVE velocity(ball, ground, 0 s, 10 m/s)", "UNKNOWN"),
         ("FIND ?v WHERE velocity(ball, train, 3 s, ?v)", "PROVEN"),
         ("FIND ?x WHERE position(ball, train, 3 s, ?x)", "PROVEN"),
+        ("FIND ?a WHERE acceleration(ball, train, 0 s, ?a)", "PROVEN"),
         ("PROVE velocity(ball, train, 3 s, 8 m/s)", "UNKNOWN"),
+        ("PROVE acceleration(ball, lab, 0 s, 2 m/s^2)", "UNKNOWN"),
         ("FIND ?v WHERE velocity(bolt, lab, 0 s, ?v)", "PROVEN"),
         ("PROVE velocity(bolt, lab, 0 s, 3 m/s)", "UNKNOWN"),
-        ("PROVE velocity_conflict(cart, lab, 0 s)", "PROVEN"),
-        ("PROVE position_conflict(cart, lab, 0 s)", "PROVEN"),
-        ("PROVE velocity_conflict(cart, train, 0 s)", "UNKNOWN"),
+        ("FIND ?v WHERE velocity(cart, ground, 0 s, ?v)", "INCONSISTENT"),
+        ("PROVE velocity(cart, lab, 0 s, 3 m/s)", "PROVEN"),
+        ("PROVE frame_cycle(train, 0 s)", "PROVEN"),
+        ("PROVE velocity(ball, ground, 0 s, 10 m/s)", "UNKNOWN"),
+        ("PROVE frame_cycle(train, 0 s)", "INCONSISTENT"),
+        ("FIND ?v WHERE velocity(ball, ground, 2 s, ?v)", "INCONSISTENT"),
+        ("PROVE frame_cycle(lab, 0 s)", "INCONSISTENT"),
     ]
     assert not result.failed
