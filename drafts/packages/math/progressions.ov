@@ -1,14 +1,14 @@
 # math.progressions: exact finite arithmetic progressions.
 #
-# The index is a declared positive count. Integer-domain enforcement and
-# infinite sequences are outside this package; the identities below hold over
-# the exact ordered field for every declared index in its stated domain.
+# The index is a positive whole number (an Integer property), so a value that
+# is not a term of the progression cannot be certified as one. Infinite
+# sequences are outside this package.
 package math.progressions @0.1
 
 fact type ArithmeticProgressionTerm {
   property first: Real
   property difference: Real
-  property index: Real
+  property index: Integer
   property term: Real
   invariant positive_index: index >= 1
   invariant term_definition: term = first + (index - 1) * difference
@@ -45,4 +45,12 @@ test arithmetic_progression_sum_identity_has_no_counterexample {
   scenario arithmetic_progression_identity_s uses math.progressions { }
   query COUNTEREXAMPLE ArithmeticProgressionSum.sum_from_first_and_last
   expect PROVEN
+}
+
+test arithmetic_progression_rejects_a_value_that_is_not_a_term {
+  # 20 would sit at index 5.25 of 3, 7, 11, ...; it is not a term (review R041).
+  scenario arithmetic_progression_not_a_term_s uses math.progressions { }
+  query FIND ?index WHERE ArithmeticProgressionTerm{ first = 3, difference = 4,
+                                                      index = ?index, term = 20 }
+  expect REFUTED
 }

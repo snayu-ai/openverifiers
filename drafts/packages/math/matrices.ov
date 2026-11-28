@@ -19,13 +19,14 @@ fact type InvertibleMatrix2 extends Matrix2 {
   property inverse_b: Real
   property inverse_c: Real
   property inverse_d: Real
-  invariant nonsingular: determinant != 0
-  # A times its stated inverse is the identity. These are definitions of the
-  # inverse relationship, not a hidden matrix-library operation.
-  invariant left_inverse: a * inverse_a + b * inverse_c = 1
+  # A times its stated inverse is the identity (so the stated matrix is a right
+  # inverse; for 2x2 matrices it is then also the left inverse). This defines
+  # the inverse relationship; it is not a hidden matrix-library operation.
+  invariant right_inverse: a * inverse_a + b * inverse_c = 1
                           a * inverse_b + b * inverse_d = 0
                           c * inverse_a + d * inverse_c = 0
                           c * inverse_b + d * inverse_d = 1
+  theorem nonsingular: determinant != 0
   theorem adjugate_a: determinant * inverse_a = d
   theorem adjugate_b: determinant * inverse_b = -b
   theorem adjugate_c: determinant * inverse_c = -c

@@ -7,7 +7,6 @@
 # be silently treated as a single solution. The two Cramer identities avoid
 # division, so they remain exact over the ordered field.
 package math.linear @0.1
-import math.core
 
 fact type LinearSystem2 {
   property a: Real

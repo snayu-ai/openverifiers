@@ -6,6 +6,8 @@
 # change in the plan.  This is a logical relation: a host adapter is responsible
 # for checking that a receipt really refers to the live repository, test run,
 # review, or other external evidence before it asserts receipt_for.
+# A plan with no declared requirement is never complete: an empty or forgotten
+# checklist must not make a plan ready by default.
 package agent.checklist @0.1
 import agent.workflow
 
@@ -19,6 +21,7 @@ predicate receipt_for(p: Plan, r: Requirement, c: Change, e: Receipt) world clos
 predicate requirement_satisfied(p: Plan, r: Requirement) world closed
 predicate missing_requirement(p: Plan, r: Requirement) world closed
 predicate requirements_incomplete(p: Plan) world closed
+predicate has_requirements(p: Plan) world closed
 predicate requirements_complete(p: Plan) world closed
 predicate ready(p: Plan) world closed
 axiom receipt_satisfies_requirement(p: Plan, r: Requirement, c: Change, e: Receipt):
@@ -27,7 +30,21 @@ axiom required_item_missing(p: Plan, r: Requirement):
   requires(p, r), not requirement_satisfied(p, r) -> missing_requirement(p, r)
 axiom any_requirement_missing(p: Plan, r: Requirement):
   missing_requirement(p, r) -> requirements_incomplete(p)
+axiom declared_requirement(p: Plan, r: Requirement):
+  requires(p, r) -> has_requirements(p)
 axiom all_requirements_complete(p: Plan):
-  plan(p), not requirements_incomplete(p) -> requirements_complete(p)
+  plan(p), has_requirements(p), not requirements_incomplete(p) -> requirements_complete(p)
 axiom ready_plan(p: Plan):
   valid(p), requirements_complete(p) -> ready(p)
+
+test an_empty_checklist_is_not_complete {
+  # Review R053: a plan with no declared requirement is never complete or ready.
+  scenario an_empty_checklist_is_not_complete_s uses agent.checklist {
+    entity unchecked_plan: Plan
+    fact plan(unchecked_plan)
+    query PROVE requirements_complete(unchecked_plan)
+    expect REFUTED
+    query PROVE ready(unchecked_plan)
+    expect REFUTED
+  }
+}
