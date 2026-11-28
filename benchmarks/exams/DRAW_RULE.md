@@ -45,3 +45,16 @@ drawn problems need.
   When they agree, that is gold. When they disagree, the founder resolves it with a
   teacher.
 - **Gold is committed before OV runs on the problem** (the gold gate).
+
+## Generated concept suites (not exam tiers)
+
+A suite with `"tier": "generated_concept"` (today `hsc_math_v0` and
+`hsc_kinematics_v0`) is a set of small problems written to exercise one
+library. Its problems are not drawn from a paper by the rule above. Its gold is
+calculated by hand from the stated data
+(`gold_provenance: generated_declared_law`, `generated_declared_definition` or
+`generated_declared_theorem`), not by two independent solvers. So:
+- it is never an exam tier, and its list says `"counts_toward_exit": false`;
+- its results are regression tests of the library, not a capability claim;
+- its gold is still gold: the list is committed first and alone, and changing
+  an answer needs the founder's signed gold approval (the gold gate).
