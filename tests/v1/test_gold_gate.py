@@ -302,3 +302,51 @@ def test_every_approval_trailer_must_be_signed(repo: Path) -> None:
     base = git(repo, "rev-parse", "HEAD")
     commit(repo, {"notes.md": "z\n"}, f"signed\n\nMeaning-Approved-By: {OK}", "founder")
     assert messages(repo, base) == []
+
+
+EXAM = "benchmarks/exams/s1/list.json"
+
+
+def exam(*problems: tuple[str, str]) -> str:
+    import json
+    return json.dumps({"notes": [], "problems": [
+        {"id": pid, "type": "numeric", "official_answer": ans, "topic": "t"}
+        for pid, ans in problems]})
+
+
+def test_exam_answer_lists_are_gold_from_the_rule_on(repo: Path) -> None:
+    base = git(repo, "rev-parse", "HEAD")
+    gate = "src/openverifiers/bench/gold_gate.py"
+    commit(repo, {EXAM: exam(("p1", "3"))}, "an answer list before the rule")
+    commit(repo, {EXAM: exam(("p1", "4")), "src/x.py": "x\n"}, "changed before the rule")
+    commit(repo, {gate: "EXAM_GOLD = 'benchmarks/exams/*/list.json'\n"}, "the exam rule")
+    assert messages(repo, base) == []                       # earlier history is exempt
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, {EXAM: exam(("p1", "4"), ("p2", "7"))}, "new problem, alone")
+    commit(repo, {"benchmarks/exams/s1/p2/case.ov": "x\n", "src/y.py": "y\n"},
+               "formalized afterwards")
+    assert messages(repo, base) == []
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, {EXAM: exam(("p1", "4"), ("p2", "7"), ("p3", "1")),
+                  "benchmarks/exams/s1/p3/case.ov": "x\n"}, "gold with its case")
+    [m] = messages(repo, base)
+    assert "gold must be committed first" in m and "p3/case.ov" in m
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, {EXAM: exam(("p1", "5"), ("p2", "7"))}, "answer edited, p3 dropped")
+    [m] = messages(repo, base)
+    assert "p1 (answer changed)" in m and "p3 (removed)" in m
+    base = git(repo, "rev-parse", "HEAD")
+    commit(repo, {EXAM: exam(("p1", "5"), ("p2", "7")).replace('"t"', '"new topic"')},
+           "topic only")
+    commit(repo, {EXAM: "not json"}, "broken")
+    [m] = messages(repo, base)
+    assert "not a readable answer list" in m
+
+
+def test_dry_run_blocks_exam_gold_staged_with_its_case(repo: Path) -> None:
+    commit(repo, {"src/openverifiers/bench/gold_gate.py": "EXAM_GOLD\n"}, "the exam rule")
+    for name, text in {EXAM: exam(("p1", "3")), "benchmarks/exams/s1/p1/case.ov": "x\n"}.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    git(repo, "add", "-A")
+    assert "BLOCKED" in dry_run(repo)[-1]

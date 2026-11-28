@@ -24,6 +24,12 @@ MEANING_TRAILER below):
 2. **Gold first.** A commit that adds a benchmark's ``expected.json`` may touch
    nothing outside ``benchmarks/``, so the gold is fixed in history before OV's
    results for that case exist.
+   **Exam gold** (``EXAM_GOLD``) is the answer list of an exam suite,
+   ``benchmarks/exams/<suite>/list.json``: each problem's ``official_answer``
+   and ``type``, keyed by ``id``. Changing or removing a problem's gold needs
+   the gold trailer. Adding problems is free, but the commit may touch nothing
+   except exam answer lists (benchmarks/exams/DRAW_RULE.md: the list is
+   committed, and only then formalized). Other fields (topic, notes) are free.
 3. **Signed approvals (D-032).** A trailer counts only if its commit is signed
    (``git commit -S``, SSH) by a key listed in ``.approvers/allowed_signers``
    under an approver role (the principal ``founder``). The file is read from the
@@ -51,19 +57,23 @@ Exit 0 when every commit passes, 1 otherwise, with one line per violation.
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 TRAILER = "Gold-Change-Approved-By"
 GOLD_FILES = ("benchmarks/**/expected.json", "benchmarks/**/review.json", "laws/**")
 GOLD_LINES = ("src/openverifiers/packages/**/*.ov",)
 GOLD_LINE = re.compile(r"^\s*(expect|theorem)\b")
+#: Exam suites: the answer list is gold, per problem (see rule 2).
+EXAM_GOLD = "benchmarks/exams/*/list.json"
+EXAM_GOLD_FIELDS = ("official_answer", "type")
 NOT_HUMAN = re.compile(r"claude|anthropic|\bbot\b|\[bot\]|gpt|copilot|codex", re.I)
 
 #: The meaning gate (MP-DOL, decision D-023): AI drafts, OV decides, humans own
@@ -221,6 +231,34 @@ class Changes:
     meaning: list[str]        # meaning-carrying lines changed (needs the meaning trailer)
     order: list[str]          # new gold committed together with other files
     setup: bool               # creates .approvers/allowed_signers
+    exam_gold: list[str] = field(default_factory=list)    # exam gold changed or removed
+    exam_order: list[str] = field(default_factory=list)   # new exam gold with other files
+
+
+def _exam_gold(text: str | None) -> dict[str, tuple[str, ...]] | None:
+    """An exam answer list's gold by problem id; None if the file is absent.
+    Raises ValueError if it is not a list of problems with ids."""
+    if text is None:
+        return None
+    try:
+        problems = json.loads(text)["problems"]
+        return {p["id"]: tuple(json.dumps(p.get(f), sort_keys=True) for f in EXAM_GOLD_FIELDS)
+                for p in problems}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def exam_changes(repo: Path, base: str, sha: str, path: str) -> tuple[list[str], bool]:
+    """(gold changed or removed, whether new exam gold was added) for one answer list.
+    An unreadable list counts as a gold change: the gate fails closed."""
+    try:
+        old = _exam_gold(_show(repo, base, path)) or {}
+        new = _exam_gold(_show(repo, sha, path)) or {}       # sha "": the index
+    except ValueError:
+        return [f"{path} (not a readable answer list)"], False
+    gold = [f"{path}: {pid} ({'removed' if pid not in new else 'answer changed'})"
+            for pid in old if new.get(pid) != old[pid]]
+    return gold, any(pid not in old for pid in new)
 
 
 def changes(repo: Path, base: str, sha: str) -> Changes:
@@ -250,7 +288,17 @@ def changes(repo: Path, base: str, sha: str) -> Changes:
     order = []
     if any(st == "A" and fnmatch.fnmatch(p, "benchmarks/**/expected.json") for st, p in pairs):
         order = [p for _, p in pairs if not p.startswith("benchmarks/")]
-    return Changes(gold, meaning, order, setup)
+    exam_gold: list[str] = []
+    exam_new = False
+    for _, path in pairs:
+        if fnmatch.fnmatch(path, EXAM_GOLD) and path.count("/") == 3:
+            changed, added = exam_changes(repo, base, sha, path)
+            exam_gold += changed
+            exam_new = exam_new or added
+    exam_order = ([p for _, p in pairs if not (fnmatch.fnmatch(p, EXAM_GOLD)
+                                               and p.count("/") == 3)]
+                  if exam_new else [])
+    return Changes(gold, meaning, order, setup, exam_gold, exam_order)
 
 
 GATE_FILE = "src/openverifiers/bench/gold_gate.py"
@@ -259,7 +307,8 @@ GATE_FILE = "src/openverifiers/bench/gold_gate.py"
 def rules_since(repo: Path, head: str = "HEAD") -> dict[str, str | None]:
     """For each rule kind, the commit that introduced it (None: in force from the start)."""
     out: dict[str, str | None] = {}
-    for kind, word in (("gold", TRAILER), ("meaning", MEANING_TRAILER)):
+    for kind, word in (("gold", TRAILER), ("meaning", MEANING_TRAILER),
+                       ("exam", "EXAM_GOLD")):
         hits = _git(repo, "log", "--reverse", "--format=%H", f"-S{word}", head, "--",
                     GATE_FILE).split()
         out[kind] = hits[0] if hits else None
@@ -290,6 +339,9 @@ def check_commit(repo: Path, sha: str,
         ch.gold, ch.order = [], []
     if not _in_force(repo, since["meaning"], sha):
         ch.meaning = []
+    if _in_force(repo, since.get("exam"), sha):
+        ch.gold += ch.exam_gold
+        ch.order += ch.exam_order
     has_trailer = bool(re.search(rf"^({TRAILER}|{MEANING_TRAILER}):", message, re.M))
     roles = read_approvers(_show(repo, base, "APPROVERS"))
     out: list[Violation] = []
@@ -314,9 +366,8 @@ def check_commit(repo: Path, sha: str,
                              f"{', '.join(sorted(roles))})" + (unsigned if meaning_t else "")
                              + ": " + "; ".join(ch.meaning), "meaning"))
     if ch.order:
-        out.append(Violation(sha, "adds benchmark gold together with files outside "
-                             "benchmarks/ (gold must be committed first, alone): "
-                             + ", ".join(ch.order)))
+        out.append(Violation(sha, "adds benchmark gold together with files it may not touch "
+                             "(gold must be committed first, alone): " + ", ".join(ch.order)))
     return out
 
 
@@ -349,6 +400,8 @@ def check_range(repo: Path, base: str, head: str) -> list[Violation]:
 def dry_run(repo: Path) -> list[str]:
     """What the staged change would need, as report lines; the last is ``needs: ...``."""
     ch = changes(repo, "HEAD", "")
+    ch.gold += ch.exam_gold
+    ch.order += ch.exam_order
     lines = [f"gold: {x}" for x in ch.gold] + [f"meaning: {x}" for x in ch.meaning]
     lines += [f"gold first: new gold with {p}" for p in ch.order]
     needs = [*(["meaning"] if ch.meaning else []), *(["gold"] if ch.gold else [])]
