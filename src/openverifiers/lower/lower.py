@@ -62,6 +62,13 @@ from ..state.load import facts as load_state
 
 NEGATE = {"=": "!=", "!=": "=", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
 OV = "ov"
+#: ``ov.isa(e, T)``: entity e is of type T. An axiom parameter typed with a
+#: subtype (``o: PointObject`` where ``PointObject extends Body``) is guarded by
+#: it, so the rule applies only to entities of that type: a predicate's
+#: argument type is the supertype, and without the guard the rule would also
+#: fire for the supertype's other subtypes. Emitted only for entities whose
+#: type has a parent, so programs without subtypes are unchanged.
+ISA = f"{OV}.isa"
 
 
 @dataclass(frozen=True)
@@ -636,6 +643,7 @@ class _Lowering:
         def premises() -> tuple[_Ctx, list[Literal]]:
             cx, out = self._ctx(ax)
             body((*ax.body, *guard), cx, out)
+            out.extend(_subtype_guards(env, ax))
             return cx, out
 
         if isinstance(h, (A.Holds, A.Not, A.Member)):
@@ -715,6 +723,12 @@ class _Lowering:
     # ------------------------------------------------------------ scenario
     def scenario(self) -> None:
         info, env = self.info, self.env
+        for ent in (*env.ents.values(), *info.entities.values()):
+            chain = _type_chain(env, ent.type)
+            if ent.value is None and len(chain) > 1:      # typed by a subtype: see ISA
+                for t in chain:
+                    self.fact(f"isa.{ent.name}.{t}", Atom(ISA, (Sym(ent.name), Sym(t))),
+                              f"fact:{self.scn}", ent.span)
         for name, path, file, span in env.states:   # imported OVStates (trusted loader)
             if file == info.decl.span.file:
                 try:
@@ -1120,6 +1134,21 @@ def _qualified(qy: A.Query, env: Env) -> str | None:
                 walk(getattr(n, f))
     walk(qy.q)
     return found[0] if found else None
+
+
+def _type_chain(env: Env, name: str) -> list[str]:
+    """``name`` and its ancestors, nearest first (entity types only)."""
+    chain: list[str] = []
+    t = env.types.get(name)
+    while t is not None and t.name not in chain:
+        chain.append(t.name)
+        t = env.types.get(t.parent) if t.parent else None
+    return chain
+
+
+def _subtype_guards(env: Env, ax: A.Axiom) -> list[Literal]:
+    return [Pos(Atom(ISA, (Var(f"V_{p.name}"), Sym(p.type)))) for p in ax.params
+            if p.type in env.types and env.types[p.type].parent is not None]
 
 
 def _display(env: Env, info: ScenarioInfo) -> dict[Term, str]:

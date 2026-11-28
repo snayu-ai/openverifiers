@@ -535,3 +535,28 @@ def test_an_imported_state_may_not_state_a_derived_predicate(tmp_path: Path) -> 
                                      "  fact checked(a)\n}\n")
     out = export(tmp_path / "src.ov")
     assert [x["pred"] for x in out["body"]["atoms"]] == ["checked"]  # type: ignore[index]
+
+
+def test_a_subtype_parameter_applies_only_to_that_subtype(tmp_path: Path) -> None:
+    # Found reworking the physics drafts: a rule for `o: Particle` fired for a
+    # `Rigid` entity, because both reach the predicate's `Body` slot. Parameter
+    # types narrower than the predicate's are now guarded (ov.isa).
+    src = """package k
+type Body
+type Particle extends Body
+type Rigid extends Body
+predicate speed(o: Body) -> Velocity world open
+predicate point_like(o: Body) world open
+axiom particles_only(o: Particle, v: Velocity): speed(o, v) -> point_like(o)
+scenario s uses k {
+  entity p: Particle
+  entity r: Rigid
+  fact speed(p, 1 m/s)
+  fact speed(r, 1 m/s)
+  query PROVE point_like(p)
+  expect PROVEN
+  query PROVE point_like(r)
+  expect UNKNOWN
+}"""
+    res = run(src, tmp_path)
+    assert not res.failed, render(res)

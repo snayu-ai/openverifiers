@@ -307,6 +307,13 @@ The reference answers:
 - A violated check therefore makes the scenario INCONSISTENT, with the
   responsible facts in the conflict set.
 
+**An axiom parameter typed with a subtype applies only to that subtype.** In
+`axiom a(o: Particle): speed(o, v) -> ...` with `Particle extends Body` and
+`speed(o: Body)`, the rule gets the premise `ov.isa(o, Particle)`. Every
+scenario entity whose type has a parent gets an `ov.isa` fact for its type and
+each ancestor. Without the guard the rule would also fire for every other
+subtype of `Body`. Programs without subtypes lower exactly as before.
+
 **Functional predicates and fields clash on different values.** Each gets a
 rule deriving `neg f(x, v2)` when `f(x, v1)` and `f(x, v2)` with `v1 ≠ v2`
 are both derived. So a stated mass that disagrees with the mass `newton2`
@@ -445,7 +452,7 @@ same way; the kind is what `ov audit` reports.
 
 | where | keyword | kind |
 |---|---|---|
-| package rule | `axiom` | foundation |
+| package rule | `axiom` | foundation; also a consequence of other statements that rules cannot derive (an integral, say), which its comment names (physics: impulse-momentum, τ = I α) |
 | package rule | `law` | an empirical law of nature (Newton's second law) |
 | package rule | `definition` | a definition (momentum, molarity) |
 | class member | `invariant` | a definition: a class is defined by its invariants |

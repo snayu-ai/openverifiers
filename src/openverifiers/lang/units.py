@@ -55,7 +55,10 @@ QUANTITY_TYPES: dict[str, Dims] = {
     "Momentum": _d(kg=1, m=1, s=-1), "Energy": _d(kg=1, m=2, s=-2),
     "Power": _d(kg=1, m=2, s=-3), "Pressure": _d(kg=1, m=-1, s=-2),
     "MomentOfInertia": _d(kg=1, m=2), "Torque": _d(kg=1, m=2, s=-2),
-    "AngularAcceleration": _d(s=-2),
+    # Angular rates are in radians per second, written 1/s (s^-1, s^-2): a radian
+    # is a ratio, not a unit here. Hz counts cycles, so 1 Hz is 2π rad/s: a
+    # rotation rate in Hz must be converted before it is used as one.
+    "AngularVelocity": _d(s=-1), "AngularAcceleration": _d(s=-2),
     "Charge": _d(A=1, s=1), "Voltage": _d(kg=1, m=2, s=-3, A=-1),
     "Resistance": _d(kg=1, m=2, s=-3, A=-2), "Frequency": _d(s=-1),
     "Molarity": _d(mol=1, m=-3), "MolarMass": _d(kg=1, mol=-1), "Money": _d(USD=1),
