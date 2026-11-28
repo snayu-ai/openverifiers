@@ -15,6 +15,7 @@ from openverifiers.lang.parser import parse
 from openverifiers.lang.units import parse_unit, show_quantity
 from openverifiers.lower.lower import lower
 from openverifiers.raw import Num
+from openverifiers.raw.program import Atom
 from openverifiers.rawtext import dump
 from openverifiers.rawtext import parse as raw_parse
 from openverifiers.runner import main, render, run_file
@@ -470,3 +471,67 @@ def test_missing_assumption_is_shown_as_its_statement() -> None:
     out = render(run_file(p, files={str(p)}))
     assert "missing: assume reviewed_ok" not in out
     assert "missing: assume review_signed: reviewed(v2)" in out
+
+
+# ---------------------------------------------------------------- derived predicates (E210)
+
+GATE = """package gate @0.1
+type Plan
+predicate checked(p: Plan) world closed
+predicate ready(p: Plan) world closed derived
+axiom ready_when_checked(p: Plan): checked(p) -> ready(p)
+"""
+
+
+def test_a_derived_predicate_is_concluded_by_its_own_package(tmp_path: Path) -> None:
+    src = GATE + """scenario s uses gate {
+  entity a, b: Plan
+  fact checked(a)
+  query PROVE ready(a)
+  expect PROVEN
+  query PROVE ready(b)
+  expect REFUTED
+}"""
+    res = run(src, tmp_path)
+    assert not res.failed, render(res)
+
+
+@pytest.mark.parametrize("stmt", [
+    "fact ready(a)",              # the bypass review X7 found: skip the rule's conditions
+    "fact not ready(a)",
+    "assume skip: ready(a)",
+])
+def test_a_derived_predicate_is_never_stated(stmt: str, tmp_path: Path) -> None:
+    src = GATE + f"scenario s uses gate {{\n  entity a: Plan\n  {stmt}\n}}"
+    assert [(c, line) for c, line, _ in errors(src, tmp_path)] == [("E210", 8)]
+
+
+def test_another_package_may_not_conclude_a_derived_predicate(tmp_path: Path) -> None:
+    (tmp_path / "gate.ov").write_text(GATE)
+    src = ("package bypass\nimport gate\n"
+           "axiom always(p: Plan): plan_named(p) -> ready(p)\n"
+           "predicate plan_named(p: Plan) world closed\n")
+    assert [c for c, _, _ in errors(src, tmp_path)] == ["E210"]
+
+
+def test_an_imported_state_may_not_state_a_derived_predicate(tmp_path: Path) -> None:
+    import json
+
+    from openverifiers.raw.terms import Sym
+    from openverifiers.state.export import export
+    from openverifiers.state.hash import body, digest
+
+    (tmp_path / "gate.ov").write_text(GATE)
+    src = ("import gate\nimport state \"s.json\" as old\n"
+           "scenario later uses gate {\n  entity a: Plan\n  query PROVE ready(a)\n}\n")
+    forged = body([Atom("ready", (Sym("a"),))])
+    (tmp_path / "s.json").write_text(json.dumps({"sha256": digest(forged), "body": forged}))
+    (tmp_path / "use.ov").write_text(src)
+    with pytest.raises(OVError) as e:
+        run_file(tmp_path / "use.ov", files={str(tmp_path / "use.ov")})
+    assert [d.code for d in e.value.diagnostics] == ["E210"]
+    # export leaves derived atoms out, so a real snapshot re-imports and re-derives them
+    (tmp_path / "src.ov").write_text("import gate\nscenario s uses gate {\n  entity a: Plan\n"
+                                     "  fact checked(a)\n}\n")
+    out = export(tmp_path / "src.ov")
+    assert [x["pred"] for x in out["body"]["atoms"]] == ["checked"]  # type: ignore[index]

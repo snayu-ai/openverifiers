@@ -719,6 +719,11 @@ class _Lowering:
             if file == info.decl.span.file:
                 try:
                     for f in load_state(name, path.read_text(), span):
+                        pred = env.preds.get(f.atom.pred)
+                        if pred is not None and pred.derived:
+                            raise _Fail("E210", f"OVState '{name}' states '{pred.name}', which "
+                                        f"is derived: only package {pred.pkg}'s axioms "
+                                        "conclude it", span)
                         self.fact(f.id, f.atom, f.origin, f.span)
                 except (StateError, ValueError) as e:
                     raise _Fail("E209", f"OVState '{name}': {e}", span) from None

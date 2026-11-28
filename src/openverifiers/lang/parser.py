@@ -97,10 +97,13 @@ class _ToAst(Transformer[Token, Any]):
         return A.Field(obj, str(name), self.sp(m))
 
     def predicate(self, m: Any, xs: list[Any]) -> A.PredDecl:
-        name, params, out, world = xs
+        name, params, out, world, derived = xs
         outputs, functional = out if out else ((), False)
         return A.PredDecl(str(name), params or (), outputs, functional,
-                          world == "closed", self.sp(m))
+                          world == "closed", self.sp(m), derived is not None)
+
+    def derived_mark(self, m: Any, xs: list[Token]) -> bool:
+        return True
 
     def out_fn(self, m: Any, xs: list[Token]) -> tuple[tuple[str, ...], bool]:
         return (str(xs[0]),), True

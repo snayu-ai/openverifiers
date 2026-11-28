@@ -3,6 +3,8 @@ model as an OVState (untrusted glue; the hash and format are state/hash.py).
 
 Only atoms derived unconditionally are written: those whose label holds with no
 assumption. An importer reads them as stated facts with origin import:<name>.
+Atoms of a ``derived`` predicate are left out: an importer may not state them
+(E210), and re-derives them from the imported facts and its own packages.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from ..lang.check import load
 from ..raw.program import Atom
 from ..runner import run_file
 from .hash import body, digest
@@ -23,7 +26,9 @@ def export(path: Path, scenario: str | None = None) -> dict[str, object]:
     if len(names) != 1 or names[0] not in res.runs:
         raise SystemExit(f"name one scenario with --scenario (have: {', '.join(sorted(res.runs))})")
     m = res.runs[names[0]].model
-    atoms: list[Atom] = [a for a in m.atoms() if frozenset() in m.label(a)]
+    preds = load(path).preds
+    atoms: list[Atom] = [a for a in m.atoms() if frozenset() in m.label(a)
+                         and not (a.pred in preds and preds[a.pred].derived)]
     b = body(atoms)
     return {"sha256": digest(b), "body": b}
 

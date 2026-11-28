@@ -60,6 +60,7 @@ class PredInfo:
     closed: bool
     pkg: str
     span: Span
+    derived: bool = False
 
     @property
     def n_in(self) -> int:
@@ -273,7 +274,7 @@ def _declare(env: Env, mod: A.Module, pkg: str) -> None:
         elif isinstance(it, A.PredDecl) and not _dup(env, "predicate", it.name, it.span,
                                                      env.preds):
             env.preds[it.name] = PredInfo(it.name, it.params, it.outputs, it.functional,
-                                          it.closed, pkg, it.span)
+                                          it.closed, pkg, it.span, it.derived)
         elif isinstance(it, A.FuncDecl) and not _dup(env, "function", it.name, it.span,
                                                      env.funcs):
             env.funcs[it.name] = (it, pkg)
@@ -355,6 +356,8 @@ class _Checker:
                          "axioms and transformations belong in a `package`; "
                          "state scenario knowledge with `fact`")
             self.axiom(ax)
+            for h in ax.head:
+                self.not_derived(h, pkg, f"{ax.kind} '{ax.name}'")
         names = {ax.name for _, ax in env.axioms if ax.kind == "transformation"}
         for _, c in env.controllers:
             sc = Scope({p.name: env.ty_of(p.type, p.span) for p in c.params})
@@ -432,6 +435,23 @@ class _Checker:
         for h in ax.head:
             self.head(h, sc)
 
+    def not_derived(self, lit: A.FactLit, pkg: str | None, where: str) -> None:
+        """E210: a derived predicate is concluded only by its own package's axioms.
+
+        Stating it (``fact ready(p)``), or concluding it from another package,
+        would skip the rules that define it, such as a gate's receipts.
+        """
+        while isinstance(lit, A.Not):
+            lit = lit.lit
+        e = lit.expr if isinstance(lit, A.Holds) else \
+            lit.left if isinstance(lit, A.Cmp) else \
+            lit.call if isinstance(lit, A.Arrow) else None
+        p = self.env.preds.get(e.fn) if isinstance(e, A.Call) else None
+        if p is not None and p.derived and p.pkg != pkg:
+            self.err("E210", f"'{p.name}' is derived: only package {p.pkg}'s axioms conclude it, "
+                     f"and {where} may not state it", lit.span,
+                     "state the facts it is derived from instead")
+
     def head(self, h: A.Lit, sc: Scope) -> None:
         if isinstance(h, A.Holds) and isinstance(h.expr, A.Call):
             p = self.env.preds.get(h.expr.fn)
@@ -478,6 +498,7 @@ class _Checker:
                 sc.new_unknowns = True
                 self.lit(st.lit, sc)
                 sc.new_unknowns = False
+                self.not_derived(st.lit, None, "a scenario")
             elif isinstance(st, A.Query):
                 self.query(st, info)
             elif isinstance(st, A.Tolerance):

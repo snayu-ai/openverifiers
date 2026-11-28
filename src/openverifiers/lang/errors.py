@@ -8,7 +8,8 @@ Codes (docs/LANGUAGE.md lists every one):
   E203 package (or OVState file) not found, E204 unknown field, E205 wrong number
   of arguments, E206 not allowed here, E207 unsupported until a later milestone,
   E208 an undeclared type under ``--strict`` (W201 otherwise), E209 an imported
-  OVState is refused (tampered, not canonical, or unreadable).
+  OVState is refused (tampered, not canonical, or unreadable), E210 a ``derived``
+  predicate stated as a fact or concluded outside its own package.
 * ``E3xx`` types and units: E301 dimension mismatch, E302 type mismatch,
   E303 not a quantity, E304 a number followed by a name that is both a unit and
   a property.

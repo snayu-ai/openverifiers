@@ -95,7 +95,8 @@ package     = "package" dotted [ "@" version ] ;
 import      = "import" dotted | "import" "state" STRING "as" NAME ;
 type        = "type" NAME [ "extends" NAME ] [ "{" [ field { "," field } ] "}" ] ;
 field       = NAME ":" NAME ;
-predicate   = "predicate" NAME "(" [ params ] ")" [ output ] [ "world" ( "open" | "closed" ) ] ;
+predicate   = "predicate" NAME "(" [ params ] ")" [ output ] [ "world" ( "open" | "closed" ) ]
+              [ "derived" ] ;
 output      = "->" NAME                              (* one value: functional *)
             | "->" "{" NAME { "," NAME } "}" ;       (* a set of values / unordered outputs *)
 function    = "function" NAME "(" [ params ] ")" "->" NAME [ "unordered" ] ;
@@ -172,6 +173,7 @@ atom        = NAME | QVAR | QUANTITY | STRING | "unknown" | "(" expr ")"
 | `import p` | load package `p` (`p/q.ov` next to the file, then the standard library) | — |
 | `type T extends U { f: F }` | an entity sort with typed, unit-aware fields | each field is a functional predicate `T.f(x, v)` |
 | `predicate p(x: T) world open\|closed` | a relation and its unknown policy (open by default) | `world p closed.` |
+| `predicate p(x: T) world closed derived` | a relation only its own package's axioms may conclude: no `fact`, `assume`, OVState or other package may state it (E210). Gates mark their verdicts derived (`permitted`, `ready`) | as `predicate`; the check is in the front end |
 | `predicate f(x: T) -> U` | a functional relation: one value per input | `f(x, v)` plus a clash rule (below) |
 | `predicate f(x: T) -> {U, U}` | outputs form an unordered tuple; `-> {U}` is set-valued | `f(x, a, b)` plus a swap rule |
 | `function c(x: T) -> U [unordered]` | a term constructor (data, not a relation). `unordered` sorts its arguments | compound term `c(...)` |
@@ -582,6 +584,7 @@ exact span.
 | E407 | a query names a lemma (`COUNTEREXAMPLE C.lemma`); a lemma serves only its own package's proofs, so anything a scenario, a query or another package relies on must be a `theorem` |
 | E208 | an undeclared type under `--strict` (W201 otherwise) |
 | E209 | an imported OVState is refused: tampered (hash mismatch), not canonical (unsorted, non-ground atoms), or unreadable |
+| E210 | a `derived` predicate is stated (a `fact`, an `assume` or an imported OVState) or concluded by an axiom of another package. Only the declaring package's axioms conclude it, so a gate's conditions (receipts, approvals) cannot be skipped |
 | W201 | warning: an undeclared type is used and treated as an opaque entity type |
 | W202 | warning: a theorem says `exists` over the same generator as an invariant, so it may be vacuous |
 

@@ -207,6 +207,7 @@ class PredDecl:
     functional: bool           # ``-> T`` (one value) vs ``-> {T, ...}`` or none
     closed: bool
     span: Span
+    derived: bool = False      # concluded only by its own package's axioms (E210)
 
 
 @dataclass(frozen=True)

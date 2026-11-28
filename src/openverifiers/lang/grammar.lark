@@ -13,7 +13,9 @@ import_pkg: "import" dotted
 import_state: "import" "state" STRING "as" NAME
 type_decl: "type" NAME ["extends" NAME] ["{" [field ("," field)* ","?] "}"]
 field: NAME ":" NAME
-predicate: "predicate" NAME "(" [params] ")" [output] [world]
+// `derived`: only axioms of the declaring package conclude it; it is never stated (E210).
+predicate: "predicate" NAME "(" [params] ")" [output] [world] [derived_mark]
+derived_mark: "derived"
 output: "->" NAME                          -> out_fn
       | "->" "{" NAME ("," NAME)* "}"      -> out_set
 world: "world" WORLD
