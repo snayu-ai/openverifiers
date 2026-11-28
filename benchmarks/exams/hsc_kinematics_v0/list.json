@@ -1,0 +1,102 @@
+{
+  "suite": "HSC-aligned generated kinematics v0",
+  "tier": "generated_concept",
+  "counts_toward_exit": false,
+  "notes": [
+    "This is an eleven-case, internally generated concept suite. It is not an HSC past paper or official answer key.",
+    "Its problem shapes are drawn from src/openverifiers/legacy/datasets/physics_syllabus_problems.csv, whose generator documents the source caveat.",
+    "Each case's gold answer was calculated by hand from the stated data and exercises the fixed-frame package.",
+    "Not an exam tier (benchmarks/exams/DRAW_RULE.md, 'Generated concept suites'): its problems were not drawn from a paper, and its gold is not dual_independent. It counts toward no v1 exit criterion.",
+    "Written by Codex (2026-11-27/28) together with the library it exercises, so it is not gold-blind. Claude re-derived every answer by hand from the stated data on 2026-11-28 and found no disagreement."
+  ],
+  "problems": [
+    {
+      "id": "hsc-kinematics-v0-final-velocity",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "20",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional constant acceleration: final velocity"
+    },
+    {
+      "id": "hsc-kinematics-v0-fall-distance",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "441/40",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional fixed-frame uniform gravity: displacement from rest"
+    },
+    {
+      "id": "hsc-kinematics-v0-displacement",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "36",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional constant acceleration: nonzero initial velocity"
+    },
+    {
+      "id": "hsc-kinematics-v0-fixed-force",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "18",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional fixed-frame Newton's second law"
+    },
+    {
+      "id": "hsc-kinematics-v0-impulse-velocity",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "13",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional fixed-frame impulse and momentum"
+    },
+    {
+      "id": "hsc-kinematics-v0-work-energy",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "169",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional fixed-frame work and kinetic energy"
+    },
+    {
+      "id": "hsc-kinematics-v0-recoil",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "0",
+      "gold_provenance": "generated_declared_law",
+      "topic": "one-dimensional fixed-frame equal-and-opposite impulse"
+    },
+    {
+      "id": "hsc-kinematics-v0-fixed-axis-torque",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "12",
+      "gold_provenance": "generated_declared_law",
+      "topic": "scalar rigid-body torque about a fixed axis"
+    },
+    {
+      "id": "hsc-kinematics-v0-planar-displacement",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "-45",
+      "gold_provenance": "generated_declared_law",
+      "topic": "two-dimensional fixed-frame constant-acceleration displacement"
+    },
+    {
+      "id": "hsc-kinematics-v0-planar-force",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "-8",
+      "gold_provenance": "generated_declared_law",
+      "topic": "two-dimensional fixed-frame Newton's second law"
+    },
+    {
+      "id": "hsc-kinematics-v0-projectile-displacement",
+      "subject": "physics",
+      "type": "numeric",
+      "official_answer": "10",
+      "gold_provenance": "generated_declared_law",
+      "topic": "two-dimensional fixed-frame projectile displacement under declared vertical uniform gravity"
+    }
+  ]
+}

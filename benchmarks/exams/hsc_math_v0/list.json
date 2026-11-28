@@ -1,0 +1,91 @@
+{
+  "suite": "HSC-aligned generated higher mathematics v0",
+  "tier": "generated_concept",
+  "counts_toward_exit": false,
+  "curriculum_scope": "Matrices and determinants; two-variable linear systems; exact quadratics; stationary points of quadratics; arithmetic progressions; coordinate section formula; Cartesian line intersections; scalar triple product",
+  "curriculum_reference": {
+    "authority": "Bangladesh National Curriculum and Textbook Board (NCTB)",
+    "description": "HSC Higher Mathematics syllabus material lists matrices and determinants.",
+    "url": "https://nctb.gov.bd/"
+  },
+  "notes": [
+    "This is a nine-case, internally generated concept suite. It is not an HSC past paper or official answer key.",
+    "Each case's gold answer was calculated by hand from the stated data and runs in strict mode.",
+    "Not an exam tier (benchmarks/exams/DRAW_RULE.md, 'Generated concept suites'): its problems were not drawn from a paper, and its gold is not dual_independent. It counts toward no v1 exit criterion.",
+    "Written by Codex (2026-11-27/28) together with the library it exercises, so it is not gold-blind. Claude re-derived every answer by hand from the stated data on 2026-11-28 and found no disagreement."
+  ],
+  "problems": [
+    {
+      "id": "hsc-math-v0-determinant",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "-3",
+      "gold_provenance": "generated_declared_definition",
+      "topic": "two-by-two determinant"
+    },
+    {
+      "id": "hsc-math-v0-linear-system",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "2",
+      "gold_provenance": "generated_declared_definition",
+      "topic": "two-variable linear system"
+    },
+    {
+      "id": "hsc-math-v0-double-root",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "3",
+      "gold_provenance": "generated_declared_definition",
+      "topic": "repeated root of a quadratic"
+    },
+    {
+      "id": "hsc-math-v0-second-root",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "5",
+      "gold_provenance": "generated_declared_theorem",
+      "topic": "other root from Vieta's relation"
+    },
+    {
+      "id": "hsc-math-v0-stationary-point",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "3",
+      "gold_provenance": "generated_declared_theorem",
+      "topic": "stationary point of a quadratic"
+    },
+    {
+      "id": "hsc-math-v0-section-coordinate",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "2",
+      "gold_provenance": "generated_declared_definition",
+      "topic": "coordinate section formula"
+    },
+    {
+      "id": "hsc-math-v0-scalar-triple",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "1",
+      "gold_provenance": "generated_declared_definition",
+      "topic": "scalar triple product from three vector components"
+    },
+    {
+      "id": "hsc-math-v0-line-intersection",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "1",
+      "gold_provenance": "generated_declared_theorem",
+      "topic": "coordinate geometry: intersection of two non-parallel Cartesian lines"
+    },
+    {
+      "id": "hsc-math-v0-arithmetic-progression",
+      "subject": "mathematics",
+      "type": "numeric",
+      "official_answer": "55",
+      "gold_provenance": "generated_declared_theorem",
+      "topic": "finite arithmetic progression: exact sum from first term and common difference"
+    }
+  ]
+}
