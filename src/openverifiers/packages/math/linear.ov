@@ -1,6 +1,5 @@
-# math.linear: two linear equations in two unknowns. Draft for packet 5.
-# Codex first wrote this class into the approved math.core (@0.2 -> @0.3); it is
-# a package of its own here, so math.core stays as approved.
+# math.linear: two linear equations in two unknowns.
+# Approved by the founder (packet 0cd62c18c362), on signing the approval commit.
 #
 # The unique solution of two linear equations in two unknowns.  The nonzero
 # determinant is an explicit assumption: parallel or coincident lines must not

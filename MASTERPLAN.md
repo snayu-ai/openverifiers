@@ -1,6 +1,6 @@
-# OpenVerifiers Masterplan (MP-1.4)
+# OpenVerifiers Masterplan (MP-1.5)
 
-Nov 22, 2026 (amended Nov 23, 2026; MP-1.1: D-029; MP-1.2: D-030, D-031; MP-1.3: D-032; MP-1.4: D-033, D-034, D-031b) · Founder
+Nov 22, 2026 (amended Nov 23, 2026; MP-1.1: D-029; MP-1.2: D-030, D-031; MP-1.3: D-032; MP-1.4: D-033, D-034, D-031b; MP-1.5: D-035, D-036) · Founder
 
 The single reference for building OpenVerifiers, from the trusted kernel to frontier science, across six major releases. Every report, directive and change refers back to a section of this plan.
 
@@ -286,6 +286,33 @@ map physics.mechanics.Body -> math.ode.Particle { mass -> m, x -> state[0], v ->
 
 Imported data enter as `fact`s with `source` / `version` / `retrieved_at` provenance, and never as axioms or laws.
 
+### 6.5 Context-bound claims (D-035)
+
+A quantity is a claim about a context, not a bare number. A velocity belongs
+to a body, is measured from a reference frame, at an instant, in units, under a
+model. So, in every library:
+
+- **Every physical quantity names its context:** the subject (body, or body
+  point), the reference frame, and the instant or interval. Units are checked
+  as before.
+- **Rules combine quantities only in one shared context.** Crossing contexts
+  needs an explicit, stated bridge, such as a Galilean transform at one
+  instant, a declared non-rotating rigid-body model, or declared fixed
+  parallel axes. A bridge is a law or definition like any other, and needs the
+  founder's approval.
+- **Missing context is never filled in.** A claim without its context, or
+  across contexts without a bridge, is UNKNOWN. Two different values in one
+  context are an explicit conflict.
+- **The same holds in every domain**, each with its own context: chemistry
+  (conditions, phase, mechanism), mathematics (domain, coordinates, basis),
+  agents (repository state, policy version, actor).
+
+Each package states, in `coverage/capabilities.toml`, the context its claims
+need (its coverage contract). Approved packages written before D-035 (such as
+`physics.mechanics`, which uses frame-less scalars) stay approved and are
+marked frame-less in the matrix. Context-bound packages replace them topic by
+topic as they are approved.
+
 ## 7. Release plan
 
 Releases ship in order. A release is done only when **every** exit criterion is met and reported with evidence. Release numbers are referenced as `MP-v1 §scope` in reports.
@@ -482,6 +509,8 @@ Newest first. Every future change to this plan adds a row here.
 
 | ID | Date | Decision | Decided by |
 | --- | --- | --- | --- |
+| D-036 | 2026-11-28 | Records of status. `coverage/capabilities.toml` (`ov coverage`) is the record of what OV supports and in what context; an entry that rests on a `drafts/` file is marked DRAFT. MASTERPLAN and the exit reports are the record of decisions and of each release's exit; PROGRESS.md is history. Generated concept suites (`tier: generated_concept`) count toward no exit criterion, and their gold is gold under the gate. Exam answer lists (`benchmarks/exams/*/list.json`) are gold: changing an answer needs the signed gold trailer, and new problems are committed first and alone (gold gate rule `EXAM_GOLD`) | Claude (drafted, packet 5); founder (approved by the signature on packet 5) |
+| D-035 | 2026-11-28 | Context-bound claims (§6.5). The founder: "a velocity is inherently a shared instance, main owner is the actual object while a passive owner is the reference frame… any calculation over the velocity must also be done from THAT reference point." Every physical quantity names its subject, reference frame and instant or interval; rules combine quantities only in one shared context, or through an explicit, approved bridge; missing context is UNKNOWN, never filled in; two values in one context are a conflict. Each domain states its context in its coverage contract. Approved frame-less packages stay approved, marked frame-less, until context-bound packages replace them | Founder (the Codex conversation, 2026-11-27); drafted by Claude; approved by the signature on packet 5 |
 | D-031b | 2026-11-23 | (only if no JEE Main source) "v1 exit criterion 1 counts JEE Advanced 30 + agentic 20 + breadth 35 + adversarial 50. JEE Main and HSC become v1.1 tiers. The exit report must say plainly that v1 has one official-key exam tier." Applied: private/sources/jee_main/ does not exist | Founder (reply to packet 0e233e5b7e29) |
 | D-034 | 2026-11-23 | (CTO) "the CI streak counts push runs on distinct commits plus one nightly scheduled run (add the cron workflow). Manual re-runs of the same commit don't count. Report the streak with run IDs." | Claude (CTO); founder (reply to packet 0e233e5b7e29) |
 | D-033 | 2026-11-23 | (CTO; the founder approves via signature) "sin/cos of a variable in the trusted normal form. Indeterminates S_u and C_u with dS_u = u'·C_u, dC_u = −u'·S_u, and the reduction S_u² + C_u² = 1. At most ~40 trusted lines in unit A. Differential tests for each construct. Shown in 3 domains (SHM/torsion, AC circuits, a trig identity in math). Then prove N043. Inverse trig stays v2." | Claude (CTO); founder (reply to packet 0e233e5b7e29, ratified by this signature) |

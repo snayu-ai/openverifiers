@@ -1,4 +1,5 @@
 # math.coordinate: exact intersections of two Cartesian lines.
+# Approved by the founder (packet 0cd62c18c362), on signing the approval commit.
 #
 # A line is represented by a*x + b*y + c = 0. The nonzero determinant is an
 # explicit condition: parallel or coincident lines are not silently given a

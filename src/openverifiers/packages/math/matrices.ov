@@ -1,4 +1,5 @@
 # math.matrices: exact two-by-two matrices and determinants.
+# Approved by the founder (packet 0cd62c18c362), on signing the approval commit.
 #
 # This is the small, exact base used by the HSC-aligned generated matrix suite.
 # Larger matrices, eigenvalues and numerical linear algebra are intentionally

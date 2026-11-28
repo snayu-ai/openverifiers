@@ -56,8 +56,7 @@ def test_check_source_and_errors() -> None:
 
 def test_target_assessment_is_a_bounded_checked_query() -> None:
     case = ROOT / "tests/v1/target_assessment.ov"
-    assessed = sdk.assess_target(case, "release_ready", "complete",
-                                 drafts=True)   # agent.checklist: a draft
+    assessed = sdk.assess_target(case, "release_ready", "complete")
     assert assessed.status == "satisfied" and assessed.must_satisfied == 1
 
 

@@ -1,4 +1,5 @@
 # math.progressions: exact finite arithmetic progressions.
+# Approved by the founder (packet 0cd62c18c362), on signing the approval commit.
 #
 # The index is a positive whole number (an Integer property), so a value that
 # is not a term of the progression cannot be certified as one. Infinite

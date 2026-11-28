@@ -26,8 +26,8 @@ def test_plans_are_checked_and_synthesised() -> None:
 
 
 def test_checklist_items_need_receipts_bound_to_declared_changes() -> None:
-    res = run_file(RECEIPT_CASE, files={str(RECEIPT_CASE)}, settings=Settings(drafts=True))
-    assert res.draft_packages == ["agent.checklist"]       # a draft until packet 5
+    res = run_file(RECEIPT_CASE, files={str(RECEIPT_CASE)}, settings=Settings(strict=True))
+    assert res.draft_packages == []
     complete, ready, incomplete, missing = res.answers
     assert (complete.verdict, ready.verdict) == ("PROVEN", "PROVEN")
     assert incomplete.verdict == "REFUTED"

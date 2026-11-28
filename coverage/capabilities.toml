@@ -106,7 +106,7 @@ exclusions = ["official HSC exam coverage", "HSC mathematics coverage", "other H
 status = "partial"
 title = "HSC-aligned generated matrices, systems, quadratics, progressions, coordinate geometry and vectors"
 contexts = ["structured generated problem", "declared matrix entries", "declared equations", "nonzero determinant for a unique system", "declared quadratic coefficients", "nonzero quadratic leading coefficient", "declared arithmetic-progression first term, difference and positive index", "declared coordinate points and positive section ratio", "declared Cartesian line coefficients and nonzero intersection determinant", "declared three-vector components", "exact arithmetic"]
-evidence = ["benchmarks/exams/hsc_math_v0/list.json", "drafts/packages/math/matrices.ov", "drafts/packages/math/progressions.ov", "drafts/packages/math/coordinate.ov", "src/openverifiers/packages/math/vectors.ov", "tests/v1/test_hsc_math_benchmark.py"]
+evidence = ["benchmarks/exams/hsc_math_v0/list.json", "src/openverifiers/packages/math/matrices.ov", "src/openverifiers/packages/math/progressions.ov", "src/openverifiers/packages/math/coordinate.ov", "src/openverifiers/packages/math/vectors.ov", "tests/v1/test_hsc_math_benchmark.py"]
 exclusions = ["official HSC exam coverage", "other HSC mathematics topics", "larger matrices", "eigenvalues", "numerical linear algebra", "general radical root finding"]
 
 [capabilities.agent_tool_name_gate]
@@ -120,7 +120,7 @@ exclusions = ["policy predicates over arguments/evidence", "test-log verificatio
 status = "supported"
 title = "Receipt-backed logical workflow checklist"
 contexts = ["plan", "named required items", "declared changes", "receipt linked to each item and change", "closed-world checklist completion", "policy-valid plan"]
-evidence = ["drafts/packages/agent/checklist.ov", "tests/v1/workflow_receipts.ov", "tests/v1/test_workflow.py"]
+evidence = ["src/openverifiers/packages/agent/checklist.ov", "tests/v1/workflow_receipts.ov", "tests/v1/test_workflow.py"]
 exclusions = ["receipt identity authentication", "external evidence verification", "repository-state collection", "credential mediation", "action execution"]
 
 [capabilities.agent_repository_change_gate]

@@ -1,6 +1,5 @@
-# agent.checklist: a plan's explicit, receipt-backed checklist. Draft for
-# packet 5. Codex first wrote these lines into the approved agent.workflow; they
-# are a package of their own here, so agent.workflow stays as approved.
+# agent.checklist: a plan's explicit, receipt-backed checklist.
+# Approved by the founder (packet 0cd62c18c362), on signing the approval commit.
 #
 # A receipt satisfies an item only when it names both that item and a declared
 # change in the plan.  This is a logical relation: a host adapter is responsible
