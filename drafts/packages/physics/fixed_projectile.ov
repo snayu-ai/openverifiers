@@ -1,0 +1,45 @@
+# physics.fixed_projectile: projectile motion in one fixed Cartesian frame.
+#
+# The frame's y coordinate is declared by the caller to be the vertical
+# coordinate.  `vertical_uniform_gravity` is an explicit model over one named
+# interval: it supplies zero horizontal and signed vertical acceleration.  It
+# does not infer gravity from measurements, resolve a launch angle, or move a
+# result into another frame.
+package physics.fixed_projectile @0.1
+import physics.fixed_plane
+
+predicate vertical_uniform_gravity(o: PointObject, f: CartesianFrame, start: Time,
+                                   duration: Time, g_y: Accel) world open
+
+definition vertical_gravity_is_constant_planar_acceleration(o: PointObject,
+                                                            f: CartesianFrame,
+                                                            start, duration: Time,
+                                                            g_y: Accel):
+  vertical_uniform_gravity(o, f, start, duration, g_y)
+  -> constant_planar_acceleration(o, f, start, duration, 0 m/s^2, g_y)
+
+test projectile_position_in_one_fixed_frame {
+  scenario projectile_position_s uses physics.fixed_projectile {
+    entity ball: PointObject
+    entity field: CartesianFrame
+    fact planar_position(ball, field, 0 s, 0 m, 0 m)
+    fact planar_velocity(ball, field, 0 s, 12 m/s, 15 m/s)
+    fact vertical_uniform_gravity(ball, field, 0 s, 2 s, -10 m/s^2)
+  }
+  query FIND ?x WHERE planar_position(ball, field, 2 s, ?x, 10 m)
+  expect PROVEN 24 m
+  query FIND ?vy WHERE planar_velocity(ball, field, 2 s, 12 m/s, ?vy)
+  expect PROVEN -5 m/s
+}
+
+test projectile_motion_does_not_cross_reference_frames {
+  scenario projectile_other_frame_s uses physics.fixed_projectile {
+    entity ball: PointObject
+    entity field, train: CartesianFrame
+    fact planar_position(ball, field, 0 s, 0 m, 0 m)
+    fact planar_velocity(ball, field, 0 s, 12 m/s, 15 m/s)
+    fact vertical_uniform_gravity(ball, field, 0 s, 2 s, -10 m/s^2)
+  }
+  query PROVE planar_position(ball, train, 2 s, 24 m, 10 m)
+  expect UNKNOWN
+}

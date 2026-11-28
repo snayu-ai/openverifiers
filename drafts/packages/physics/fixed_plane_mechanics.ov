@@ -1,0 +1,34 @@
+# physics.fixed_plane_mechanics: Newton's second law in a fixed Cartesian frame.
+package physics.fixed_plane_mechanics @0.1
+import physics.fixed_plane
+import physics.fixed_mechanics
+
+predicate planar_net_force(o: PointObject, f: CartesianFrame, at: Time,
+                           fx: Force, fy: Force) world open
+
+law planar_newton_second_law(o: PointObject, f: CartesianFrame, at: Time,
+                             m: Mass, ax, ay: Accel):
+  mass(o, m), m > 0 kg, planar_acceleration(o, f, at, ax, ay)
+  -> planar_net_force(o, f, at, m * ax, m * ay)
+
+test planar_fixed_frame_force {
+  scenario planar_fixed_frame_force_s uses physics.fixed_plane_mechanics {
+    entity cart: PointObject
+    entity lab: CartesianFrame
+    fact mass(cart, 2 kg)
+    fact planar_acceleration(cart, lab, 0 s, 3 m/s^2, -4 m/s^2)
+  }
+  query FIND ?fx WHERE planar_net_force(cart, lab, 0 s, ?fx, -8 N)
+  expect PROVEN 6 N
+}
+
+test planar_force_requires_the_same_frame_and_positive_mass {
+  scenario planar_force_context_s uses physics.fixed_plane_mechanics {
+    entity cart: PointObject
+    entity lab, train: CartesianFrame
+    fact mass(cart, 2 kg)
+    fact planar_acceleration(cart, train, 0 s, 3 m/s^2, -4 m/s^2)
+  }
+  query PROVE planar_net_force(cart, lab, 0 s, 6 N, -8 N)
+  expect UNKNOWN
+}

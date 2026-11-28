@@ -1,0 +1,44 @@
+# math.coordinate: exact intersections of two Cartesian lines.
+#
+# A line is represented by a*x + b*y + c = 0. The nonzero determinant is an
+# explicit condition: parallel or coincident lines are not silently given a
+# unique intersection.
+package math.coordinate @0.1
+
+fact type LineIntersection {
+  property a: Real
+  property b: Real
+  property c: Real
+  property d: Real
+  property e: Real
+  property f: Real
+  property x: Real
+  property y: Real
+  invariant first_line: a * x + b * y + c = 0
+  invariant second_line: d * x + e * y + f = 0
+  invariant unique: a * e - b * d != 0
+  theorem cramer_x: (a * e - b * d) * x = b * f - c * e
+  theorem cramer_y: (a * e - b * d) * y = c * d - a * f
+}
+
+test intersecting_lines_have_exact_coordinates {
+  scenario intersecting_lines_s uses math.coordinate { }
+  query FIND ?x WHERE LineIntersection{ a = 2, b = 1, c = -5,
+                                        d = 1, e = -1, f = -1, x = ?x, y = 1 }
+  expect PROVEN 2
+}
+
+test parallel_lines_do_not_claim_a_unique_intersection {
+  scenario parallel_lines_s uses math.coordinate { }
+  query FIND ?x WHERE LineIntersection{ a = 1, b = -1, c = 0,
+                                        d = 2, e = -2, f = 3, x = ?x, y = 0 }
+  expect REFUTED
+}
+
+test line_intersection_cramer_identity_has_no_counterexample {
+  scenario line_intersection_theorem_s uses math.coordinate { }
+  query COUNTEREXAMPLE LineIntersection.cramer_x
+  expect PROVEN
+  query COUNTEREXAMPLE LineIntersection.cramer_y
+  expect PROVEN
+}

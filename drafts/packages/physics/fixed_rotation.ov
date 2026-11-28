@@ -1,0 +1,80 @@
+# physics.fixed_rotation: scalar rigid-body rotation about a declared fixed axis.
+#
+# Rotation is not imported from a body's linear motion. Every angular value
+# names the rigid body, the axis, the inertial frame and the instant. The axis
+# must be explicitly declared fixed in that frame; rotating axes, vectors and
+# 3D orientation remain outside this first slice.
+package physics.fixed_rotation @0.1
+import physics.frames
+
+type RotationAxis
+
+predicate fixed_axis(body: RigidBody, axis: RotationAxis, f: InertialFrame) world open
+predicate moment_of_inertia(body: RigidBody, axis: RotationAxis,
+                            inertia: MomentOfInertia) world open
+predicate angular_velocity(body: RigidBody, axis: RotationAxis, f: InertialFrame,
+                          at: Time, omega: Frequency) world open
+predicate angular_acceleration(body: RigidBody, axis: RotationAxis, f: InertialFrame,
+                              at: Time, alpha: AngularAcceleration) world open
+predicate constant_angular_acceleration(body: RigidBody, axis: RotationAxis,
+                                        f: InertialFrame, start: Time,
+                                        duration: Time, alpha: AngularAcceleration) world open
+predicate net_torque(body: RigidBody, axis: RotationAxis, f: InertialFrame,
+                     at: Time, torque: Torque) world open
+
+# Newton's rotational second law, restricted to a scalar fixed-axis model.
+# Positive inertia is a stated applicability condition, so a missing or
+# nonphysical inertia never produces a torque claim.
+law rotational_second_law(body: RigidBody, axis: RotationAxis, f: InertialFrame,
+                          at: Time, inertia: MomentOfInertia,
+                          alpha: AngularAcceleration):
+  fixed_axis(body, axis, f), moment_of_inertia(body, axis, inertia), inertia > 0 kg*m^2,
+  angular_acceleration(body, axis, f, at, alpha)
+  -> net_torque(body, axis, f, at, inertia * alpha)
+
+definition angular_velocity_after_constant_acceleration(body: RigidBody, axis: RotationAxis,
+                                                        f: InertialFrame, start, duration: Time,
+                                                        omega: Frequency,
+                                                        alpha: AngularAcceleration):
+  fixed_axis(body, axis, f), angular_velocity(body, axis, f, start, omega),
+  constant_angular_acceleration(body, axis, f, start, duration, alpha)
+  -> angular_velocity(body, axis, f, start + duration, omega + alpha * duration)
+
+test fixed_axis_torque {
+  scenario wheel_torque uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact moment_of_inertia(wheel, axle, 4 kg*m^2)
+    fact angular_acceleration(wheel, axle, lab, 0 s, 3 Hz/s)
+  }
+  query FIND ?torque WHERE net_torque(wheel, axle, lab, 0 s, ?torque)
+  expect PROVEN 12 J
+}
+
+test fixed_axis_angular_velocity {
+  scenario wheel_motion uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle: RotationAxis
+    entity lab: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact angular_velocity(wheel, axle, lab, 0 s, 2 Hz)
+    fact constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 Hz/s)
+  }
+  query FIND ?omega WHERE angular_velocity(wheel, axle, lab, 4 s, ?omega)
+  expect PROVEN 14 Hz
+}
+
+test rotation_does_not_cross_axes_or_frames {
+  scenario mixed_rotation_context uses physics.fixed_rotation {
+    entity wheel: RigidBody
+    entity axle, spindle: RotationAxis
+    entity lab, train: InertialFrame
+    fact fixed_axis(wheel, axle, lab)
+    fact moment_of_inertia(wheel, axle, 4 kg*m^2)
+    fact angular_acceleration(wheel, spindle, train, 0 s, 3 Hz/s)
+  }
+  query PROVE net_torque(wheel, axle, lab, 0 s, 12 J)
+  expect UNKNOWN
+}

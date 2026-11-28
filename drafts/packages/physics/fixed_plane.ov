@@ -1,0 +1,85 @@
+# physics.fixed_plane: two-dimensional kinematics in named fixed Cartesian frames.
+#
+# A Cartesian frame names both axes. Components may be combined only in that
+# one frame and instant. `frame_velocity_2d` also states that the child axes
+# stay parallel to the parent axes; rotations, changing bases and non-inertial
+# frames deliberately remain outside this slice.
+package physics.fixed_plane @0.1
+import physics.frames
+
+type CartesianFrame extends InertialFrame
+
+predicate planar_velocity(o: PointObject, f: CartesianFrame, at: Time,
+                          vx: Velocity, vy: Velocity) world open
+predicate planar_position(o: PointObject, f: CartesianFrame, at: Time,
+                          x: Length, y: Length) world open
+predicate frame_velocity_2d(child: CartesianFrame, parent: CartesianFrame, at: Time,
+                            vx: Velocity, vy: Velocity) world open
+predicate constant_planar_acceleration(o: PointObject, f: CartesianFrame, start: Time,
+                                       duration: Time, ax: Accel, ay: Accel) world open
+predicate planar_acceleration(o: PointObject, f: CartesianFrame, at: Time,
+                              ax: Accel, ay: Accel) world open
+
+# Galilean transformation restricted to frames with fixed parallel axes.
+definition planar_galilean_velocity(o: PointObject, child, parent: CartesianFrame,
+                                    at: Time, ux, uy, vx, vy: Velocity):
+  planar_velocity(o, child, at, ux, uy), frame_velocity_2d(child, parent, at, vx, vy)
+  -> planar_velocity(o, parent, at, ux + vx, uy + vy)
+
+# Constant acceleration is an explicit model over this exact duration.
+definition planar_velocity_after_constant_acceleration(o: PointObject, f: CartesianFrame,
+                                                       start, duration: Time,
+                                                       ux, uy: Velocity, ax, ay: Accel):
+  planar_velocity(o, f, start, ux, uy),
+  constant_planar_acceleration(o, f, start, duration, ax, ay)
+  -> planar_velocity(o, f, start + duration, ux + ax * duration, uy + ay * duration)
+
+definition planar_acceleration_at_start(o: PointObject, f: CartesianFrame,
+                                        start, duration: Time, ax, ay: Accel):
+  constant_planar_acceleration(o, f, start, duration, ax, ay)
+  -> planar_acceleration(o, f, start, ax, ay)
+
+definition planar_position_after_constant_acceleration(o: PointObject, f: CartesianFrame,
+                                                       start, duration: Time, x, y: Length,
+                                                       ux, uy: Velocity, ax, ay: Accel):
+  planar_position(o, f, start, x, y), planar_velocity(o, f, start, ux, uy),
+  constant_planar_acceleration(o, f, start, duration, ax, ay)
+  -> planar_position(o, f, start + duration,
+                     x + ux * duration + ax * duration * duration / 2,
+                     y + uy * duration + ay * duration * duration / 2)
+
+test planar_frame_transform {
+  scenario planar_frame_transform_s uses physics.fixed_plane {
+    entity ball: PointObject
+    entity train, ground: CartesianFrame
+    fact planar_velocity(ball, train, 0 s, 2 m/s, -1 m/s)
+    fact frame_velocity_2d(train, ground, 0 s, 8 m/s, 3 m/s)
+  }
+  query FIND ?vx WHERE planar_velocity(ball, ground, 0 s, ?vx, 2 m/s)
+  expect PROVEN 10 m/s
+}
+
+test planar_constant_acceleration {
+  scenario planar_projectile_s uses physics.fixed_plane {
+    entity ball: PointObject
+    entity lab: CartesianFrame
+    fact planar_position(ball, lab, 0 s, 0 m, 0 m)
+    fact planar_velocity(ball, lab, 0 s, 4 m/s, 0 m/s)
+    fact constant_planar_acceleration(ball, lab, 0 s, 2 s, 0 m/s^2, -10 m/s^2)
+  }
+  query FIND ?x WHERE planar_position(ball, lab, 2 s, ?x, -20 m)
+  expect PROVEN 8 m
+  query FIND ?vy WHERE planar_velocity(ball, lab, 2 s, 4 m/s, ?vy)
+  expect PROVEN -20 m/s
+}
+
+test planar_motion_does_not_cross_reference_frames {
+  scenario planar_mixed_frame_s uses physics.fixed_plane {
+    entity ball: PointObject
+    entity lab, train: CartesianFrame
+    fact planar_velocity(ball, train, 0 s, 4 m/s, 0 m/s)
+    fact constant_planar_acceleration(ball, lab, 0 s, 2 s, 0 m/s^2, -10 m/s^2)
+  }
+  query PROVE planar_velocity(ball, lab, 2 s, 4 m/s, -20 m/s)
+  expect UNKNOWN
+}

@@ -1,0 +1,51 @@
+# math.matrices: exact two-by-two matrices and determinants.
+#
+# This is the small, exact base used by the HSC-aligned generated matrix suite.
+# Larger matrices, eigenvalues and numerical linear algebra are intentionally
+# outside this package.
+package math.matrices @0.1
+
+fact type Matrix2 {
+  property a: Real
+  property b: Real
+  property c: Real
+  property d: Real
+  property determinant: Real
+  invariant determinant_definition: determinant = a * d - b * c
+}
+
+fact type InvertibleMatrix2 extends Matrix2 {
+  property inverse_a: Real
+  property inverse_b: Real
+  property inverse_c: Real
+  property inverse_d: Real
+  invariant nonsingular: determinant != 0
+  # A times its stated inverse is the identity. These are definitions of the
+  # inverse relationship, not a hidden matrix-library operation.
+  invariant left_inverse: a * inverse_a + b * inverse_c = 1
+                          a * inverse_b + b * inverse_d = 0
+                          c * inverse_a + d * inverse_c = 0
+                          c * inverse_b + d * inverse_d = 1
+  theorem adjugate_a: determinant * inverse_a = d
+  theorem adjugate_b: determinant * inverse_b = -b
+  theorem adjugate_c: determinant * inverse_c = -c
+  theorem adjugate_d: determinant * inverse_d = a
+}
+
+test determinant_of_matrix {
+  scenario determinant_of_matrix_s uses math.matrices { }
+  query FIND ?det WHERE Matrix2{ a = 2, b = 1, c = 1, d = -1, determinant = ?det }
+  expect PROVEN -3
+}
+
+test inverse_adjugate_no_counterexample {
+  scenario inverse_adjugate_no_counterexample_s uses math.matrices { }
+  query COUNTEREXAMPLE InvertibleMatrix2.adjugate_a
+  expect PROVEN
+  query COUNTEREXAMPLE InvertibleMatrix2.adjugate_b
+  expect PROVEN
+  query COUNTEREXAMPLE InvertibleMatrix2.adjugate_c
+  expect PROVEN
+  query COUNTEREXAMPLE InvertibleMatrix2.adjugate_d
+  expect PROVEN
+}

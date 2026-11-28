@@ -1,0 +1,72 @@
+# physics.fixed_gravity: one-dimensional uniform gravity in a named inertial frame.
+#
+# `g` is a signed acceleration in the chosen coordinate direction.  This is a
+# model of a body whose net acceleration is uniform gravity over the declared
+# interval; drag, rotation, varying fields, and a change of reference frame are
+# deliberately not folded into it.
+package physics.fixed_gravity @0.1
+import physics.fixed_mechanics
+
+predicate uniform_gravity(o: PointObject, f: InertialFrame, start: Time,
+                          duration: Time, g: Accel) world open
+predicate gravitational_net_force(o: PointObject, f: InertialFrame, at: Time,
+                                  force: Force) world open
+
+# Uniform gravity supplies the existing fixed-frame kinematics rule with an
+# explicitly named signed acceleration.  It does not infer a value for g from
+# positions or velocities.
+definition uniform_gravity_is_constant_acceleration(o: PointObject, f: InertialFrame,
+                                                     start, duration: Time, g: Accel):
+  uniform_gravity(o, f, start, duration, g)
+  -> constant_acceleration(o, f, start, duration, g)
+
+# At the declared start instant, the same model states the gravitational net
+# force.  Positive mass remains a necessary applicability condition.
+law uniform_gravity_force(o: PointObject, f: InertialFrame, start, duration: Time,
+                          m: Mass, g: Accel):
+  mass(o, m), m > 0 kg, uniform_gravity(o, f, start, duration, g)
+  -> gravitational_net_force(o, f, start, m * g)
+
+test uniform_gravity_derives_fixed_frame_motion {
+  scenario falling_stone uses physics.fixed_gravity {
+    entity stone: PointObject
+    entity ground: InertialFrame
+    fact position(stone, ground, 0 s, 0 m)
+    fact velocity(stone, ground, 0 s, 0 m/s)
+    fact uniform_gravity(stone, ground, 0 s, 1.5 s, 9.8 m/s^2)
+  }
+  query FIND ?distance WHERE position(stone, ground, 1.5 s, ?distance)
+  expect PROVEN 11.025 m
+}
+
+test uniform_gravity_derives_force_with_positive_mass {
+  scenario gravity_force uses physics.fixed_gravity {
+    entity stone: PointObject
+    entity ground: InertialFrame
+    fact mass(stone, 2 kg)
+    fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
+  }
+  query FIND ?force WHERE gravitational_net_force(stone, ground, 0 s, ?force)
+  expect PROVEN -19.6 N
+}
+
+test gravity_does_not_cross_reference_frames {
+  scenario gravity_in_one_frame uses physics.fixed_gravity {
+    entity stone: PointObject
+    entity ground, train: InertialFrame
+    fact mass(stone, 2 kg)
+    fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
+  }
+  query PROVE gravitational_net_force(stone, train, 0 s, -19.6 N)
+  expect UNKNOWN
+}
+
+test gravity_force_requires_positive_mass {
+  scenario missing_mass uses physics.fixed_gravity {
+    entity stone: PointObject
+    entity ground: InertialFrame
+    fact uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)
+  }
+  query PROVE gravitational_net_force(stone, ground, 0 s, -19.6 N)
+  expect UNKNOWN
+}

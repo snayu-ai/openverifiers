@@ -1,0 +1,48 @@
+# math.linear: two linear equations in two unknowns. Draft for packet 5.
+# Codex first wrote this class into the approved math.core (@0.2 -> @0.3); it is
+# a package of its own here, so math.core stays as approved.
+#
+# The unique solution of two linear equations in two unknowns.  The nonzero
+# determinant is an explicit assumption: parallel or coincident lines must not
+# be silently treated as a single solution. The two Cramer identities avoid
+# division, so they remain exact over the ordered field.
+package math.linear @0.1
+import math.core
+
+fact type LinearSystem2 {
+  property a: Real
+  property b: Real
+  property c: Real
+  property d: Real
+  property u: Real
+  property v: Real
+  property x: Real
+  property y: Real
+  invariant first_equation: a * x + b * y = u
+  invariant second_equation: c * x + d * y = v
+  invariant unique: a * d - b * c != 0
+  theorem cramer_x: (a * d - b * c) * x = u * d - b * v
+  theorem cramer_y: (a * d - b * c) * y = a * v - u * c
+}
+
+test linear_system_solution {
+  scenario linear_system_solution_s uses math.linear { }
+  query FIND ?x WHERE LinearSystem2{ a = 2, b = 1, c = 1, d = -1, u = 5, v = 1,
+                                     x = ?x, y = 1 }
+  expect PROVEN 2
+}
+
+test singular_linear_system_rejected {
+  scenario singular_linear_system_rejected_s uses math.linear { }
+  query FIND ?x WHERE LinearSystem2{ a = 1, b = 2, c = 2, d = 4, u = 3, v = 6,
+                                     x = ?x, y = 1 }
+  expect REFUTED
+}
+
+test linear_system_cramer_no_counterexample {
+  scenario linear_system_cramer_no_counterexample_s uses math.linear { }
+  query COUNTEREXAMPLE LinearSystem2.cramer_x
+  expect PROVEN
+  query COUNTEREXAMPLE LinearSystem2.cramer_y
+  expect PROVEN
+}

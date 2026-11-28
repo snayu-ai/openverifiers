@@ -1,0 +1,62 @@
+# physics.fixed_collisions: one-dimensional two-body impulse interactions in a frame.
+#
+# A conserved total is meaningful only after both individual momenta are stated
+# in the same inertial frame and at the same instant. This package models an
+# isolated two-body interaction by one internal impulse: body `left` receives
+# it and body `right` receives its negative over the same interval.
+package physics.fixed_collisions @0.1
+import physics.fixed_momentum
+
+predicate internal_impulse_pair(left: PointObject, right: PointObject, f: InertialFrame,
+                                start: Time, duration: Time, impulse: Momentum) world open
+predicate pair_momentum(left: PointObject, right: PointObject, f: InertialFrame,
+                        at: Time, total: Momentum) world open
+
+definition action_reaction_impulse_left(left: PointObject, right: PointObject,
+                                        f: InertialFrame, start, duration: Time,
+                                        impulse: Momentum):
+  internal_impulse_pair(left, right, f, start, duration, impulse)
+  -> net_impulse(left, f, start, duration, impulse)
+
+definition action_reaction_impulse_right(left: PointObject, right: PointObject,
+                                         f: InertialFrame, start, duration: Time,
+                                         impulse: Momentum):
+  internal_impulse_pair(left, right, f, start, duration, impulse)
+  -> net_impulse(right, f, start, duration, -impulse)
+
+definition total_pair_momentum(left: PointObject, right: PointObject, f: InertialFrame,
+                               at: Time, first, second: Momentum):
+  momentum(left, f, at, first), momentum(right, f, at, second)
+  -> pair_momentum(left, right, f, at, first + second)
+
+test fixed_frame_internal_impulse_conserves_total_momentum {
+  scenario recoil uses physics.fixed_collisions {
+    entity left, right: PointObject
+    entity lab: InertialFrame
+    fact mass(left, 2 kg)
+    fact mass(right, 3 kg)
+    fact velocity(left, lab, 0 s, 0 m/s)
+    fact velocity(right, lab, 0 s, 4 m/s)
+    fact internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)
+  }
+  query FIND ?initial WHERE pair_momentum(left, right, lab, 0 s, ?initial)
+  expect PROVEN 12 kg*m/s
+  query FIND ?final WHERE pair_momentum(left, right, lab, 2 s, ?final)
+  expect PROVEN 12 kg*m/s
+  query FIND ?v WHERE velocity(right, lab, 2 s, ?v)
+  expect PROVEN 0 m/s
+}
+
+test pair_momentum_does_not_mix_frames {
+  scenario mixed_frame_pair uses physics.fixed_collisions {
+    entity left, right: PointObject
+    entity lab, train: InertialFrame
+    fact mass(left, 2 kg)
+    fact mass(right, 3 kg)
+    fact velocity(left, lab, 0 s, 0 m/s)
+    fact velocity(right, train, 0 s, 4 m/s)
+    fact internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)
+  }
+  query PROVE pair_momentum(left, right, lab, 2 s, 12 kg*m/s)
+  expect UNKNOWN
+}

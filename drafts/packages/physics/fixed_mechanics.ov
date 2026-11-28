@@ -1,0 +1,48 @@
+# physics.fixed_mechanics: Newton's second law with explicit observation context.
+#
+# A force and an acceleration can be combined only for the same body, inertial
+# frame and instant.  Mass positivity is a stated applicability condition; a
+# negative or absent mass does not produce a force claim.
+package physics.fixed_mechanics @0.1
+import physics.frames
+
+predicate mass(o: PointObject, m: Mass) world open
+predicate acceleration(o: PointObject, f: InertialFrame, at: Time, a: Accel) world open
+predicate net_force(o: PointObject, f: InertialFrame, at: Time, force: Force) world open
+
+law newton_second_law(o: PointObject, f: InertialFrame, at: Time, m: Mass, a: Accel):
+  mass(o, m), m > 0 kg, acceleration(o, f, at, a)
+  -> net_force(o, f, at, m * a)
+
+test fixed_frame_force {
+  scenario fixed_frame_force_s uses physics.fixed_mechanics {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 12 kg)
+    fact acceleration(cart, lab, 0 s, 1.5 m/s^2)
+  }
+  query FIND ?force WHERE net_force(cart, lab, 0 s, ?force)
+  expect PROVEN 18 N
+}
+
+test force_with_different_frame_is_unknown {
+  scenario different_frame_force_s uses physics.fixed_mechanics {
+    entity cart: PointObject
+    entity lab, train: InertialFrame
+    fact mass(cart, 12 kg)
+    fact acceleration(cart, train, 0 s, 1.5 m/s^2)
+  }
+  query PROVE net_force(cart, lab, 0 s, 18 N)
+  expect UNKNOWN
+}
+
+test force_with_nonpositive_mass_is_unknown {
+  scenario nonpositive_mass_force_s uses physics.fixed_mechanics {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, -12 kg)
+    fact acceleration(cart, lab, 0 s, 1.5 m/s^2)
+  }
+  query PROVE net_force(cart, lab, 0 s, -18 N)
+  expect UNKNOWN
+}

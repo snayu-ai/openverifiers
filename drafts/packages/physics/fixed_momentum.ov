@@ -1,0 +1,78 @@
+# physics.fixed_momentum: one-dimensional impulse and momentum in a named frame.
+#
+# Momentum is not an object-only property. A body has different measured
+# velocities, hence different momentum, in different inertial frames. A net
+# impulse also names the frame, the start instant and the duration it acts for.
+package physics.fixed_momentum @0.1
+import physics.fixed_mechanics
+
+predicate momentum(o: PointObject, f: InertialFrame, at: Time, p: Momentum) world open
+predicate constant_net_force(o: PointObject, f: InertialFrame, start: Time,
+                             duration: Time, force: Force) world open
+predicate net_impulse(o: PointObject, f: InertialFrame, start: Time,
+                      duration: Time, impulse: Momentum) world open
+
+# These rules are one-dimensional. They only apply to a positive-mass body in
+# the exact frame and instant stated by their inputs.
+definition momentum_from_velocity(o: PointObject, f: InertialFrame, at: Time,
+                                  m: Mass, v: Velocity):
+  mass(o, m), m > 0 kg, velocity(o, f, at, v)
+  -> momentum(o, f, at, m * v)
+
+definition velocity_from_momentum(o: PointObject, f: InertialFrame, at: Time,
+                                  m: Mass, p: Momentum):
+  mass(o, m), m > 0 kg, momentum(o, f, at, p)
+  -> velocity(o, f, at, p / m)
+
+definition impulse_from_constant_net_force(o: PointObject, f: InertialFrame,
+                                           start, duration: Time, force: Force):
+  constant_net_force(o, f, start, duration, force)
+  -> net_impulse(o, f, start, duration, force * duration)
+
+# Impulse-momentum is an empirical law, not a unit conversion. `net_impulse`
+# explicitly says the net impulse applied during this interval, so a force at
+# another instant, in another frame or with another duration cannot be reused.
+law impulse_momentum(o: PointObject, f: InertialFrame, start, duration: Time,
+                     p: Momentum, impulse: Momentum):
+  momentum(o, f, start, p), net_impulse(o, f, start, duration, impulse)
+  -> momentum(o, f, start + duration, p + impulse)
+
+test fixed_frame_impulse_changes_velocity {
+  scenario cart_impulse uses physics.fixed_momentum {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query FIND ?p WHERE momentum(cart, lab, 0 s, ?p)
+  expect PROVEN 6 kg*m/s
+  query FIND ?j WHERE net_impulse(cart, lab, 0 s, 5 s, ?j)
+  expect PROVEN 20 kg*m/s
+  query FIND ?v WHERE velocity(cart, lab, 5 s, ?v)
+  expect PROVEN 13 m/s
+}
+
+test impulse_does_not_cross_reference_frames {
+  scenario mixed_frame_impulse uses physics.fixed_momentum {
+    entity cart: PointObject
+    entity train, lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, train, 0 s, 3 m/s)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query PROVE velocity(cart, lab, 5 s, 13 m/s)
+  expect UNKNOWN
+}
+
+test impulse_does_not_change_at_another_duration {
+  scenario duration_mismatch uses physics.fixed_momentum {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query PROVE velocity(cart, lab, 4 s, 11 m/s)
+  expect UNKNOWN
+}

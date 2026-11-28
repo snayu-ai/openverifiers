@@ -1,0 +1,107 @@
+# physics.fixed_energy: one-dimensional work and kinetic energy in a named frame.
+#
+# Kinetic energy depends on the measured velocity, so it is frame-specific.
+# Work here is only the work of a declared constant *net* force over a stated
+# displacement in one inertial frame and interval. This small slice does not
+# model individual forces, potential energy, rotations or variable forces.
+package physics.fixed_energy @0.1
+import physics.fixed_momentum
+
+predicate kinetic_energy(o: PointObject, f: InertialFrame, at: Time, energy: Energy) world open
+predicate kinetic_energy_conflict(o: PointObject, f: InertialFrame, at: Time) world open
+predicate net_work(o: PointObject, f: InertialFrame, start: Time,
+                   duration: Time, work: Energy) world open
+
+definition kinetic_energy_from_velocity(o: PointObject, f: InertialFrame, at: Time,
+                                        m: Mass, v: Velocity):
+  mass(o, m), m > 0 kg, velocity(o, f, at, v)
+  -> kinetic_energy(o, f, at, m * v * v / 2)
+
+definition conflicting_kinetic_energy(o: PointObject, f: InertialFrame, at: Time,
+                                      left, right: Energy):
+  kinetic_energy(o, f, at, left), kinetic_energy(o, f, at, right), left != right
+  -> kinetic_energy_conflict(o, f, at)
+
+# `constant_net_force` comes from physics.fixed_momentum. A position at the
+# exact end instant `start + duration` is necessary; a position merely nearby
+# in time cannot supply the displacement for this work claim.
+definition work_from_constant_net_force(o: PointObject, f: InertialFrame,
+                                        start, duration: Time, force: Force,
+                                        x0, x1: Length):
+  constant_net_force(o, f, start, duration, force), position(o, f, start, x0),
+  position(o, f, start + duration, x1)
+  -> net_work(o, f, start, duration, force * (x1 - x0))
+
+# Work-energy is an empirical law in this one-dimensional net-force model.
+# It transfers neither a work value nor an initial kinetic-energy value across
+# frames or intervals.
+law work_energy(o: PointObject, f: InertialFrame, start, duration: Time,
+                initial: Energy, work: Energy):
+  kinetic_energy(o, f, start, initial), net_work(o, f, start, duration, work)
+  -> kinetic_energy(o, f, start + duration, initial + work)
+
+test fixed_frame_work_energy {
+  scenario cart_work uses physics.fixed_energy {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact position(cart, lab, 0 s, 1 m)
+    fact position(cart, lab, 5 s, 41 m)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query FIND ?initial WHERE kinetic_energy(cart, lab, 0 s, ?initial)
+  expect PROVEN 9 J
+  query FIND ?work WHERE net_work(cart, lab, 0 s, 5 s, ?work)
+  expect PROVEN 160 J
+  query FIND ?final WHERE kinetic_energy(cart, lab, 5 s, ?final)
+  expect PROVEN 169 J
+}
+
+test work_energy_does_not_cross_reference_frames {
+  scenario mixed_frame_work uses physics.fixed_energy {
+    entity cart: PointObject
+    entity train, lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, train, 0 s, 3 m/s)
+    fact position(cart, lab, 0 s, 1 m)
+    fact position(cart, lab, 5 s, 41 m)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query PROVE kinetic_energy(cart, lab, 5 s, 169 J)
+  expect UNKNOWN
+}
+
+test work_energy_requires_the_exact_interval {
+  scenario duration_mismatch_work uses physics.fixed_energy {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact position(cart, lab, 0 s, 1 m)
+    fact position(cart, lab, 4 s, 5 m)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query PROVE net_work(cart, lab, 0 s, 5 s, 16 J)
+  expect UNKNOWN
+}
+
+# This is deliberately physically inconsistent: a 4 N net force on 2 kg for
+# 5 s changes 3 m/s to 13 m/s, but the stated 5 m displacement implies only
+# 20 J of work. Both derivation paths are kept visible and the package marks
+# the incompatible final kinetic-energy values at their shared context.
+test inconsistent_work_and_velocity_are_marked {
+  scenario inconsistent_work_energy uses physics.fixed_energy {
+    entity cart: PointObject
+    entity lab: InertialFrame
+    fact mass(cart, 2 kg)
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact position(cart, lab, 0 s, 1 m)
+    fact position(cart, lab, 5 s, 6 m)
+    fact constant_net_force(cart, lab, 0 s, 5 s, 4 N)
+  }
+  query PROVE kinetic_energy_conflict(cart, lab, 5 s)
+  expect PROVEN
+  query PROVE velocity_conflict(cart, lab, 5 s)
+  expect UNKNOWN
+}

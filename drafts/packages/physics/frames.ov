@@ -1,0 +1,180 @@
+# physics.frames: one-dimensional kinematics in explicitly named inertial frames.
+#
+# A velocity is never a property of a body alone. Every velocity fact names the
+# observed body, reference frame and instant. The only bridge between frames in
+# this initial package is a Galilean transform at one shared instant.
+package physics.frames @0.2
+import math.core
+
+type PointObject
+type InertialFrame
+type RigidBody extends PointObject
+type BodyPoint extends PointObject
+
+predicate velocity(o: PointObject, f: InertialFrame, at: Time, v: Velocity) world open
+predicate frame_velocity(child: InertialFrame, parent: InertialFrame, at: Time,
+                         v: Velocity) world open
+predicate position(o: PointObject, f: InertialFrame, at: Time, x: Length) world open
+predicate velocity_conflict(o: PointObject, f: InertialFrame, at: Time) world open
+predicate position_conflict(o: PointObject, f: InertialFrame, at: Time) world open
+predicate constant_acceleration(o: PointObject, f: InertialFrame, start: Time,
+                                duration: Time, a: Accel) world open
+predicate body_point(p: BodyPoint, b: RigidBody) world open
+predicate nonrotating(b: RigidBody, f: InertialFrame, at: Time) world open
+
+# Observations are open-world facts, so a source may make two incompatible
+# claims. Record that explicitly instead of silently using both values as if
+# they described one physical state. Different frames or instants are not a
+# conflict: they are different observations.
+definition conflicting_velocity_observations(o: PointObject, f: InertialFrame,
+                                             at: Time, left, right: Velocity):
+  velocity(o, f, at, left), velocity(o, f, at, right), left != right
+  -> velocity_conflict(o, f, at)
+
+definition conflicting_position_observations(o: PointObject, f: InertialFrame,
+                                             at: Time, left, right: Length):
+  position(o, f, at, left), position(o, f, at, right), left != right
+  -> position_conflict(o, f, at)
+
+# If C moves at v relative to P, then a body moving at u relative to C moves
+# at u + v relative to P. This is deliberately one-dimensional and applies
+# only at the same instant named by the facts.
+definition galilean_velocity(o: PointObject, child, parent: InertialFrame, at: Time,
+                             u, v: Velocity):
+  velocity(o, child, at, u), frame_velocity(child, parent, at, v)
+  -> velocity(o, parent, at, u + v)
+
+# These kinematic definitions bind every input and output to one body, inertial
+# frame and start instant. `constant_acceleration` is an explicit modelling
+# assumption over the named duration; no acceleration is inferred from a single
+# velocity measurement.
+definition velocity_after_constant_acceleration(o: PointObject, f: InertialFrame,
+                                                start, duration: Time, u: Velocity,
+                                                a: Accel):
+  velocity(o, f, start, u), constant_acceleration(o, f, start, duration, a)
+  -> velocity(o, f, start + duration, u + a * duration)
+
+definition position_after_constant_acceleration(o: PointObject, f: InertialFrame,
+                                                start, duration: Time, x: Length,
+                                                u: Velocity, a: Accel):
+  position(o, f, start, x), velocity(o, f, start, u),
+  constant_acceleration(o, f, start, duration, a)
+  -> position(o, f, start + duration, x + u * duration + a * duration * duration / 2)
+
+# A complex object can be observed through its material points. The shared
+# velocity is *not* an inheritance shortcut: it requires the declared model
+# that this rigid body has no rotation in the same observing frame and instant.
+# Rotational point velocities require an angular-velocity model and stay out of
+# this one-dimensional package.
+definition point_velocity_of_nonrotating_rigid_body(p: BodyPoint, b: RigidBody,
+                                                    f: InertialFrame, at: Time,
+                                                    v: Velocity):
+  body_point(p, b), nonrotating(b, f, at), velocity(b, f, at, v)
+  -> velocity(p, f, at, v)
+
+test same_frame_transform {
+  scenario same_frame uses physics.frames {
+    entity ball: PointObject
+    entity train, ground: InertialFrame
+    fact velocity(ball, train, 0 s, 2 m/s)
+    fact frame_velocity(train, ground, 0 s, 8 m/s)
+  }
+  query FIND ?v WHERE velocity(ball, ground, 0 s, ?v)
+  expect PROVEN 10 m/s
+}
+
+# The transform has no rule for a different instant. It must not silently use
+# a measurement from t = 1 s to answer a question at t = 0 s.
+test different_time_is_unknown {
+  scenario different_time uses physics.frames {
+    entity ball: PointObject
+    entity train, ground: InertialFrame
+    fact velocity(ball, train, 0 s, 2 m/s)
+    fact frame_velocity(train, ground, 1 s, 8 m/s)
+  }
+  query PROVE velocity(ball, ground, 0 s, 10 m/s)
+  expect UNKNOWN
+}
+
+# A velocity measured relative to a different frame is not interchangeable.
+test different_frame_is_unknown {
+  scenario different_frame uses physics.frames {
+    entity ball: PointObject
+    entity train, road, ground: InertialFrame
+    fact velocity(ball, train, 0 s, 2 m/s)
+    fact frame_velocity(road, ground, 0 s, 8 m/s)
+  }
+  query PROVE velocity(ball, ground, 0 s, 10 m/s)
+  expect UNKNOWN
+}
+
+test fixed_frame_constant_acceleration {
+  scenario fixed_frame_motion uses physics.frames {
+    entity ball: PointObject
+    entity train: InertialFrame
+    fact velocity(ball, train, 0 s, 2 m/s)
+    fact position(ball, train, 0 s, 5 m)
+    fact constant_acceleration(ball, train, 0 s, 3 s, 2 m/s^2)
+  }
+  query FIND ?v WHERE velocity(ball, train, 3 s, ?v)
+  expect PROVEN 8 m/s
+  query FIND ?x WHERE position(ball, train, 3 s, ?x)
+  expect PROVEN 20 m
+}
+
+# Measurements from a road frame cannot provide the initial velocity for a
+# train-frame acceleration calculation. The body and instant match, but the
+# reference frame does not, so the result remains unknown.
+test acceleration_with_mixed_frame_is_unknown {
+  scenario mixed_frame_motion uses physics.frames {
+    entity ball: PointObject
+    entity train, road: InertialFrame
+    fact velocity(ball, road, 0 s, 2 m/s)
+    fact constant_acceleration(ball, train, 0 s, 3 s, 2 m/s^2)
+  }
+  query PROVE velocity(ball, train, 3 s, 8 m/s)
+  expect UNKNOWN
+}
+
+test body_point_inherits_only_explicit_nonrotating_motion {
+  scenario rigid_translation uses physics.frames {
+    entity platform: RigidBody
+    entity bolt: BodyPoint
+    entity lab: InertialFrame
+    fact body_point(bolt, platform)
+    fact nonrotating(platform, lab, 0 s)
+    fact velocity(platform, lab, 0 s, 3 m/s)
+  }
+  query FIND ?v WHERE velocity(bolt, lab, 0 s, ?v)
+  expect PROVEN 3 m/s
+}
+
+test body_point_without_motion_model_is_unknown {
+  scenario unmodelled_rigid_motion uses physics.frames {
+    entity platform: RigidBody
+    entity bolt: BodyPoint
+    entity lab: InertialFrame
+    fact body_point(bolt, platform)
+    fact velocity(platform, lab, 0 s, 3 m/s)
+  }
+  query PROVE velocity(bolt, lab, 0 s, 3 m/s)
+  expect UNKNOWN
+}
+
+test incompatible_observations_are_marked_at_their_context {
+  scenario conflicting_measurements uses physics.frames {
+    entity cart: PointObject
+    entity lab, train: InertialFrame
+    fact velocity(cart, lab, 0 s, 3 m/s)
+    fact velocity(cart, lab, 0 s, 4 m/s)
+    fact velocity(cart, train, 0 s, 3 m/s)
+    fact position(cart, lab, 0 s, 1 m)
+    fact position(cart, lab, 0 s, 2 m)
+  }
+  query PROVE velocity_conflict(cart, lab, 0 s)
+  expect PROVEN
+  query PROVE position_conflict(cart, lab, 0 s)
+  expect PROVEN
+  query PROVE velocity_conflict(cart, train, 0 s)
+  expect UNKNOWN
+}

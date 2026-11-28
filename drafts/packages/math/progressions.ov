@@ -1,0 +1,48 @@
+# math.progressions: exact finite arithmetic progressions.
+#
+# The index is a declared positive count. Integer-domain enforcement and
+# infinite sequences are outside this package; the identities below hold over
+# the exact ordered field for every declared index in its stated domain.
+package math.progressions @0.1
+
+fact type ArithmeticProgressionTerm {
+  property first: Real
+  property difference: Real
+  property index: Real
+  property term: Real
+  invariant positive_index: index >= 1
+  invariant term_definition: term = first + (index - 1) * difference
+}
+
+fact type ArithmeticProgressionSum extends ArithmeticProgressionTerm {
+  property sum: Real
+  invariant sum_definition: 2 * sum = index * (2 * first + (index - 1) * difference)
+  theorem sum_from_first_and_last: 2 * sum = index * (first + term)
+}
+
+test arithmetic_progression_term_is_exact {
+  scenario arithmetic_progression_term_s uses math.progressions { }
+  query FIND ?term WHERE ArithmeticProgressionTerm{ first = 3, difference = 4,
+                                                     index = 5, term = ?term }
+  expect PROVEN 19
+}
+
+test arithmetic_progression_sum_is_exact {
+  scenario arithmetic_progression_sum_s uses math.progressions { }
+  query FIND ?sum WHERE ArithmeticProgressionSum{ first = 3, difference = 4,
+                                                   index = 5, term = 19, sum = ?sum }
+  expect PROVEN 55
+}
+
+test arithmetic_progression_rejects_nonpositive_index {
+  scenario arithmetic_progression_invalid_s uses math.progressions { }
+  query FIND ?term WHERE ArithmeticProgressionTerm{ first = 3, difference = 4,
+                                                     index = 0, term = ?term }
+  expect REFUTED
+}
+
+test arithmetic_progression_sum_identity_has_no_counterexample {
+  scenario arithmetic_progression_identity_s uses math.progressions { }
+  query COUNTEREXAMPLE ArithmeticProgressionSum.sum_from_first_and_last
+  expect PROVEN
+}
