@@ -49,4 +49,6 @@ test inverse_adjugate_no_counterexample {
   expect PROVEN
   query COUNTEREXAMPLE InvertibleMatrix2.adjugate_d
   expect PROVEN
+  query COUNTEREXAMPLE InvertibleMatrix2.nonsingular
+  expect PROVEN
 }
