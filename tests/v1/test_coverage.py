@@ -54,6 +54,9 @@ def test_capability_manifest_is_valid_and_explicit_about_context() -> None:
     assert drafts == {name for name in entries if name.startswith("physics_")} | {
         "hsc_math_generated", "agent_workflow_checklist"}
     assert not entries["jee_advanced_2025"]["draft"]
+    frameless = entries["frameless_physics"]
+    assert frameless["status"] == "partial" and not frameless["draft"]
+    assert "named reference frames" in frameless["exclusions"]
 
 
 def test_capability_matrix_renders_only_recorded_scope() -> None:

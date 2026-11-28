@@ -74,6 +74,13 @@ contexts = ["subject", "named Cartesian inertial frame", "y-axis chosen as verti
 evidence = ["drafts/packages/physics/fixed_projectile.ov", "tests/v1/test_physics_fixed_projectile.py"]
 exclusions = ["launch-angle resolution", "range or maximum-height solving", "drag", "varying gravity", "rotating or changing coordinate bases", "3D vectors", "non-inertial frames", "relativity"]
 
+[capabilities.frameless_physics]
+status = "partial"
+title = "Approved physics packages without reference frames (written before context-bound claims)"
+contexts = ["scalar quantities in one implicit frame", "units", "the package's stated idealisations"]
+evidence = ["src/openverifiers/packages/physics/mechanics.ov", "src/openverifiers/packages/physics/rotation.ov", "src/openverifiers/packages/physics/gravitation.ov", "src/openverifiers/packages/physics/electromagnetism.ov", "src/openverifiers/packages/physics/thermal.ov", "src/openverifiers/packages/physics/quantum.ov", "tests/v1/test_lang.py"]
+exclusions = ["named reference frames", "frame transforms", "same-context conflict detection", "binding a quantity to a body, frame and instant"]
+
 [capabilities.math_foundation]
 status = "partial"
 title = "Exact arithmetic, units, finite object constraints and 2×2 linear systems"
