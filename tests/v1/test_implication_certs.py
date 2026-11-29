@@ -9,12 +9,13 @@ import dataclasses
 from pathlib import Path
 
 from openverifiers.checker.objects import check_records
-from openverifiers.runner import run_file
+from openverifiers.objects.engine import ObjAnswer, implication
+from openverifiers.runner import FileResult, run_file
 
 FIXTURE = Path(__file__).resolve().parent / "implication_certs.ov"
 
 
-def _run():  # type: ignore[no-untyped-def]
+def _run() -> tuple[FileResult, dict[str, ObjAnswer]]:
     res = run_file(FIXTURE, files={str(FIXTURE)})
     return res, {a.title.removeprefix("theorem "): a for a in res.classes if a.kind == "theorem"}
 
@@ -39,7 +40,8 @@ def test_the_premise_comes_from_the_class_not_the_record() -> None:
     line = defs["Line"]
     # The same theorem without its premise (y = 3 on every line) is false: the
     # record's certificate, which uses the premise, must not prove it.
-    bare = [(n, f.args[1] if n == "Line.through_three" else f) for n, f in line.theorems]
+    bare = [(n, implication(f)[1] if n == "Line.through_three" else f)
+            for n, f in line.theorems]
     weakened = {**defs, "Line": dataclasses.replace(line, theorems=tuple(bare))}
     assert check_records([rec], weakened)
     # Pointed at the false implication, the certificate is rejected too.

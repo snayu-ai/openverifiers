@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import hashlib
 import itertools
 import re
@@ -140,8 +141,16 @@ def _cert(names: tuple[str, ...] | list[str], coeffs: tuple[tuple[str, Term], ..
 
 
 def find(goal: Term, hyps: Mapping[str, Term]) -> Certificate | None:
+    """A proposed certificate, or None. The search is deterministic and slow when it
+    fails, and a run asks the same question several times (a query, then the class
+    check), so its answers are kept. The caller still checks each one."""
+    return _cached(goal, tuple(hyps.items()))
+
+
+@functools.lru_cache(maxsize=1024)
+def _cached(goal: Term, hyps: tuple[tuple[str, Term], ...]) -> Certificate | None:
     try:
-        return _find(goal, hyps)
+        return _find(goal, dict(hyps))
     except (Unsupported, sympy.PolynomialError, sympy.CoercionFailed, ValueError,
             NotImplementedError, KeyError, _Budget):
         return None
