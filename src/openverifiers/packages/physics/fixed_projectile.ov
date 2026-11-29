@@ -1,4 +1,5 @@
 # physics.fixed_projectile: projectile motion in one Cartesian frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # The caller declares that the frame's y axis is vertical.
 # vertical_uniform_gravity(o, f, start, duration) = g_y states a modelling

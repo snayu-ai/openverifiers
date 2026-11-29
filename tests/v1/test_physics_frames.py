@@ -8,11 +8,12 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAFTS = Settings(drafts=True)          # an unapproved draft (packet 5 held it)
+PHYSICS = ROOT / "src/openverifiers/packages/physics"
+STRICT = Settings(strict=True)  # approved (packet 6)
 
 
 def test_frame_package_accepts_only_the_declared_transform_context() -> None:
-    result = run_file(ROOT / "drafts/packages/physics/frames.ov", settings=DRAFTS)
+    result = run_file(PHYSICS / "frames.ov", settings=STRICT)
     assert [(answer.plan.query.text, answer.verdict) for answer in result.answers] == [
         ("FIND ?v WHERE velocity(ball, ground, 0 s, ?v)", "PROVEN"),
         ("PROVE velocity(ball, ground, 0 s, 10 m/s)", "UNKNOWN"),

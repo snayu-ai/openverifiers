@@ -1,4 +1,5 @@
 # physics.fixed_plane: two-dimensional kinematics in named Cartesian frames.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # A CartesianFrame is an inertial frame with two named axes. It is its own
 # type, not a kind of physics.frames' one-dimensional InertialFrame, so no 1D

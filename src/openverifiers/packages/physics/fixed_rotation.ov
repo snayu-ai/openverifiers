@@ -1,4 +1,5 @@
 # physics.fixed_rotation: rotation of a rigid body about an axis fixed in a frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # Every rotational quantity names the body, the axis, the inertial frame (the
 # axis is fixed in it) and the instant, and is single-valued there. Angular

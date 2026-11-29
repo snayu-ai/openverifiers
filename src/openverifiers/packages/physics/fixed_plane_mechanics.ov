@@ -1,4 +1,5 @@
 # physics.fixed_plane_mechanics: Newton's second law in a Cartesian frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # The net force is single-valued per body, frame and instant (by component),
 # so a stated force that disagrees with m a is INCONSISTENT.

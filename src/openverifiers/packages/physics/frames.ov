@@ -1,4 +1,5 @@
 # physics.frames: one-dimensional kinematics in named inertial frames (D-035).
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # A kinematic quantity is a claim about a context: a body, the inertial frame
 # it is measured in, and an instant. Every predicate here names all three, and

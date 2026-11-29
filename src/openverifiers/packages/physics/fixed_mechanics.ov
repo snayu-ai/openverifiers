@@ -1,4 +1,5 @@
 # physics.fixed_mechanics: Newton's second law in a named context (D-035).
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # A force and an acceleration combine only for one body, inertial frame and
 # instant. Each is single-valued there, so a stated force that disagrees with

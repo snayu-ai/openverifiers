@@ -1,4 +1,5 @@
 # physics.fixed_momentum: one-dimensional impulse and momentum in a named frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # Momentum is m v in one frame at one instant, so a body has a different
 # momentum in each frame. A net impulse names the frame, the start instant and

@@ -1,4 +1,5 @@
 # physics.fixed_gravity: free fall in uniform gravity, in a named inertial frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # uniform_gravity(o, f, start, duration) = g states a modelling assumption:
 # over [start, start + duration) the only force on o is uniform gravity, so o's

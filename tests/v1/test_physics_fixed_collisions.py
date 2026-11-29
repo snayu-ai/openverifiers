@@ -8,11 +8,12 @@ from openverifiers.objects.engine import Settings
 from openverifiers.runner import run_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAFTS = Settings(drafts=True)          # an unapproved draft (packet 5 held it)
+PHYSICS = ROOT / "src/openverifiers/packages/physics"
+STRICT = Settings(strict=True)  # approved (packet 6)
 
 
 def test_fixed_frame_collisions_keep_the_full_pair_context() -> None:
-    result = run_file(ROOT / "drafts/packages/physics/fixed_collisions.ov", settings=DRAFTS)
+    result = run_file(PHYSICS / "fixed_collisions.ov", settings=STRICT)
     assert [(answer.plan.query.text, answer.verdict) for answer in result.answers] == [
         ("FIND ?initial WHERE pair_momentum(left, right, lab, 0 s, ?initial)", "PROVEN"),
         ("FIND ?final WHERE pair_momentum(left, right, lab, 2 s, ?final)", "PROVEN"),

@@ -1,4 +1,5 @@
 # physics.fixed_collisions: an isolated two-body interaction in one frame.
+# Approved by the founder (packet 28455bcd5064), on signing the approval commit.
 #
 # internal_impulse_pair(left, right, f, start, duration) = J states a modelling
 # assumption: over [start, start + duration) the two bodies are isolated, and
