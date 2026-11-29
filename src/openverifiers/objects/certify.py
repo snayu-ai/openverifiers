@@ -5,7 +5,8 @@ re-checked there by exact polynomial normal form, so a wrong proposal can only
 fail to certify, never certify something false.
 
 The search:
-1. Goal: a comparison L op R (op =, >=, <=), or a conjunction of them.
+1. Goal: a comparison L op R (op =, >=, <=), or a conjunction of them; for an
+   implication P -> Q, Q's comparisons, with P's as extra hypotheses.
 2. Hypotheses: the class's equation invariants, plus earlier certified theorems.
 3. Multipliers: none, then each nonzero/positive hypothesis, then pairs.
 6. For =: elimination by pseudo-division (``_pseudo``), whose leading

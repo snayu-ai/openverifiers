@@ -635,6 +635,10 @@ not do yet.
   untrusted finder tries one square, the exact LDL decomposition of a
   quadratic's Gram matrix, and a factorisation into positive hypotheses times a
   square.
+- An implication theorem `P -> Q` reaches `{kernel}` when Q's comparisons have
+  certificates that use P's comparisons as extra hypotheses (the trusted
+  checker reads P from the compiled class, never from the record). A `>=`
+  premise is not a multiplier, so such a theorem may stay at `z3_unsat`.
 - `value_at(E, t, c)` is E with the property t set to c. A closed-form ODE
   solution y(t) is verified by two theorems: `deriv(y(t), t) = F(t, y(t))`
   (checked in the trusted ring of polynomials in t and exp atoms) and

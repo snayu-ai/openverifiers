@@ -760,10 +760,11 @@ def certify(ans: ObjAnswer, cls: ClassDef, th: tuple[str, Term],
     checked by the trusted raw.certificate). On success the verdict is PROVEN with
     trust {kernel}. A counterexample the evaluator confirmed is never overridden: a
     conflict means a bug, so it is reported, not resolved."""
-    goals = comparisons(th[1], th[0])
-    if not goals or len(goals) != _conjuncts_of(th[1]):
+    premise, body = implication(th[1])
+    goals = comparisons(body, th[0])
+    if not goals or len(goals) != _conjuncts_of(body):
         return                                   # a part is not a plain comparison
-    hyps: dict[str, Term] = {}
+    hyps: dict[str, Term] = dict(comparisons(premise, "premise")) if premise else {}
     for n, inv in cls.invariants:
         hyps.update(comparisons(inv, n))
     for n, f in lemmas.items():
@@ -885,6 +886,17 @@ def _small_naturals(cls: ClassDef, th: tuple[str, Term], gen: dict[str, Term] | 
         except Unsupported:
             continue
     return None
+
+
+def implication(f: Term) -> tuple[Term | None, Term]:
+    """`P -> Q` (compiled as not P or Q) as (P, Q); any other formula as (None, f).
+    A certificate for Q may then use P's comparisons as hypotheses: on an instance
+    where P holds, they are true; where it fails, the implication holds anyway."""
+    if isinstance(f, Compound) and f.functor == "f.or" and len(f.args) == 2:
+        neg, body = f.args
+        if isinstance(neg, Compound) and neg.functor == "f.not" and len(neg.args) == 1:
+            return neg.args[0], body
+    return None, f
 
 
 def _conjuncts_of(f: Term) -> int:

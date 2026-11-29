@@ -64,6 +64,11 @@ def check_records(records: Sequence[Mapping[str, Any]], defs: Mapping[str, Class
                 hyps.update((f"given:{k}", Compound("f.cmp", (Str("="), Compound(
                     "f.p", (Str(k),)), tj(v)))) for k, v in r.get("givens", {}).items())
                 th = proven.get(r.get("theorem", ""), Compound("f.and", ()))
+                if (isinstance(th, Compound) and th.functor == "f.or" and len(th.args) == 2
+                        and isinstance(th.args[0], Compound) and th.args[0].functor == "f.not"
+                        and "goal" not in r):          # P -> Q: prove Q with P's parts
+                    hyps.update(parts(th.args[0].args[0], "premise"))
+                    th = th.args[1]
                 goal = tj(r["goal"]) if "goal" in r else parts(th, "")[r["part"]][1]
                 ok = check(goal, hyps, _cert(r["cert"]))
                 done |= {r["theorem"]} if ok and len(parts(th, "")) == 1 else set()

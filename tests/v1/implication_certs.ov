@@ -1,0 +1,14 @@
+# Implication theorems P -> Q: a certificate proves Q with P's comparisons as
+# hypotheses (objects.engine.certify, re-checked by checker/objects.py).
+package fixture.implication_certs
+
+fact type Line {
+  property x: Real
+  property y: Real
+  invariant line: y = 2 * x + 1
+  theorem through_three: x = 1 -> y = 3
+  theorem not_through_four: x = 1 -> y = 4
+  theorem two_parts: x = 2 -> y = 5 y - x = 3
+  theorem above: x >= 1 -> y >= 3
+  theorem no_premise: y - 2 * x = 1
+}
