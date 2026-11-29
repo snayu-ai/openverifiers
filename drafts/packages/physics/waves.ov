@@ -1,0 +1,124 @@
+# physics.waves: harmonic transverse waves on taut strings, and junctions.
+# Draft (D-025): not approved by the founder. --strict never loads it.
+package physics.waves @0.1
+
+# Context (D-035). A wave belongs to one uniform string segment, at one angular
+# frequency, for small transverse displacements. At a junction, positions are
+# measured from the junction (x = 0 there, x increasing away from the incident
+# side), so each wave there reads y = a cos(omega t - q x): `a` is its signed
+# amplitude (a < 0 is the same wave with a phase change of pi), and `q` its
+# signed wavenumber (q > 0 travels in +x, q < 0 back towards the incident
+# side). Waves on different segments or at different junctions are different
+# contexts: a case joins them only through the classes below.
+
+# A harmonic wave on one uniform string under tension.
+fact type StringWave {
+  property mu: "kg/m"
+  property tension: Force
+  property omega: AngularVelocity
+  property speed: Velocity
+  property k: "m^-1"
+  invariant positive: mu > 0 tension > 0 omega > 0 speed > 0 k > 0
+  # The wave speed on a string, from Newton's second law on a short element.
+  law string_speed: speed * speed * mu = tension
+  # A harmonic wave of wavenumber k travelling at its speed.
+  invariant harmonic: omega = speed * k
+  theorem dispersion: k * k * tension = mu * omega * omega
+}
+
+# A wave arrives at the point where one string joins another, at the same
+# tension; it is partly reflected back along its own string and partly
+# transmitted into the next.
+fact type StringJunction {
+  property incident: StringWave
+  property beyond: StringWave
+  property amplitude_in: Length
+  property reflection: Real
+  property transmission: Real
+  property reflected_amplitude: Length
+  property reflected_wavenumber: "m^-1"
+  property transmitted_amplitude: Length
+  property transmitted_wavenumber: "m^-1"
+  invariant arriving: amplitude_in > 0
+  # Strings at rest in a line with a massless joint have one tension (Newton's
+  # second law for the joint along the line), and the joint moves with the
+  # incident wave at every instant, so every wave there has its frequency.
+  law joined: beyond.tension = incident.tension beyond.omega = incident.omega
+  # The two strings meet at one point, so the displacement is continuous there.
+  invariant continuity: 1 + reflection = transmission
+  # A massless junction: the net transverse force on it is zero, so the
+  # transverse force -T dy/dx (and, at one tension, the slope) is continuous.
+  law massless_junction: incident.k * (1 - reflection) = beyond.k * transmission
+  # The reflected wave runs back along the incident string; the transmitted one
+  # runs on along the next.
+  invariant waves: reflected_amplitude = reflection * amplitude_in
+                   reflected_wavenumber = -incident.k
+                   transmitted_amplitude = transmission * amplitude_in
+                   transmitted_wavenumber = beyond.k
+  theorem reflection_ratio: reflection * (incident.k + beyond.k) = incident.k - beyond.k
+  theorem transmission_ratio: transmission * (incident.k + beyond.k) = 2 * incident.k
+  # Into a denser string the reflection is inverted (a phase change of pi); the
+  # transmitted wave is never inverted.
+  theorem inverted_into_denser: beyond.mu > incident.mu -> reflected_amplitude < 0
+  theorem upright_into_rarer: beyond.mu < incident.mu -> reflected_amplitude > 0
+  theorem transmitted_upright: transmitted_amplitude > 0
+}
+
+test the_wave_speed_on_a_string {
+  scenario speed_s uses physics.waves { }
+  query FIND ?v WHERE StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1, speed = ?v }
+  expect PROVEN 20 m/s
+}
+
+test a_wavenumber_that_does_not_fit_the_speed_is_refused {
+  scenario bad_k_s uses physics.waves { }
+  query FIND ?v WHERE StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1, speed = ?v,
+                                  k = 3 m^-1 }
+  expect REFUTED
+}
+
+test into_a_four_times_denser_string_the_reflection_is_inverted {
+  scenario denser_s uses physics.waves { }
+  # The wave speed halves, so k doubles: r = (k1 - k2) / (k1 + k2) = -1/3, and the
+  # transmission is 1 + r = 2/3.
+  query FIND ?r WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, reflected_amplitude = ?r }
+  expect PROVEN -1 cm
+  query FIND ?a WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, transmitted_amplitude = ?a }
+  expect PROVEN 2 cm
+  query FIND ?q WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, transmitted_wavenumber = ?q }
+  expect PROVEN 4 m^-1
+}
+
+test into_a_lighter_string_the_reflection_is_upright {
+  scenario lighter_s uses physics.waves { }
+  query FIND ?r WHERE StringJunction{
+    incident = StringWave{ mu = 0.04 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.01 kg/m }, amplitude_in = 3 cm, reflected_amplitude = ?r }
+  expect PROVEN 1 cm
+}
+
+test joined_strings_cannot_have_different_tensions {
+  scenario tensions_s uses physics.waves { }
+  query FIND ?r WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m, tension = 9 N }, amplitude_in = 3 cm, reflection = ?r }
+  expect REFUTED
+}
+
+test the_waves_theorems_hold {
+  scenario waves_theorems_s uses physics.waves { }
+  query COUNTEREXAMPLE StringWave.dispersion
+  expect PROVEN
+  query COUNTEREXAMPLE StringJunction.reflection_ratio
+  expect PROVEN
+  query COUNTEREXAMPLE StringJunction.inverted_into_denser
+  expect PROVEN
+  query COUNTEREXAMPLE StringJunction.transmitted_upright
+  expect PROVEN
+}

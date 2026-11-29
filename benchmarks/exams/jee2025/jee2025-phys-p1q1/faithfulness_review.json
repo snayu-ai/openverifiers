@@ -1,0 +1,15 @@
+{
+  "reviewer": "Claude subagent, gold-blind (saw only the question text, the case, answer.json and the imported libraries)",
+  "date": "2026-11-29",
+  "verdict": "faithful_with_notes",
+  "issues": [
+    "Independent working: KE = (3/4) m (R-r)^2 theta'^2 and U = (1/2)(m g (R-r) + k (R-r)^2) theta^2 give omega^2 = (2/3)(g/(R-r) + k/m); only option A holds, and the case selects only A. Each option theorem is its option multiplied through by m (R-r) > 0.",
+    "The spring's extension (R - r) theta is the fair reading (the spring holds the centre); the contact-point arc R theta matches no option. Applied: the Reading says so, and why the spring is unstretched at the bottom.",
+    "motion.inertia is fixed only through the disk's kinetic energy at the bottom; sound. Applied: a comment says so.",
+    "The ring is taken as fixed (the standard reading, needed for the rolling frame); m > 0 and r > 0 come from RollingDisk. Applied: a comment says so."
+  ],
+  "library_issues": [
+    "physics.rolling: kinetic_energy is Koenig's theorem, a result of mechanics rather than a definition; acceptable as this library's definition of a rigid body's kinetic energy.",
+    "physics.oscillations: the quadratic energies are treated as exact, as its stated small-angle context says."
+  ]
+}

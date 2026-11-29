@@ -88,6 +88,27 @@ contexts = ["typed terms", "units", "declared assumptions"]
 evidence = ["tests/v1/test_kernel.py", "tests/v1/test_mcap.py"]
 exclusions = ["JEE/HSC syllabus coverage claim"]
 
+[capabilities.physics_optics]
+status = "supported"
+title = "Paraxial geometric optics on one axis"
+contexts = ["one optical axis", "paraxial rays", "one element or one stretch of medium per class", "reduced vergence at a named side of an element", "reduced distances (distance / index)", "mirror facing a medium of stated index", "thin lens in air", "units"]
+evidence = ["drafts/packages/physics/optics.ov", "tests/v1/test_physics_optics.py"]
+exclusions = ["plane mirrors and plane surfaces as elements (infinite radius)", "off-axis rays and aberrations", "thick lenses", "lenses outside air", "wave optics", "magnification"]
+
+[capabilities.physics_waves]
+status = "supported"
+title = "Harmonic waves on strings and string junctions"
+contexts = ["one uniform string segment per wave", "one angular frequency", "small transverse displacements", "positions measured from the junction", "joined strings at one tension (massless joint)", "signed amplitude and signed wavenumber", "units"]
+evidence = ["drafts/packages/physics/waves.ov", "tests/v1/test_physics_waves.py"]
+exclusions = ["standing waves and resonance", "fixed or free ends", "energy and power", "dispersion", "sound and other media", "phase constants from junction positions"]
+
+[capabilities.physics_small_oscillations]
+status = "supported"
+title = "Small oscillations by the energy method, and rolling disks"
+contexts = ["one system with one angle coordinate", "one inertial frame", "small angles: quadratic kinetic and potential energy", "simple harmonic motion", "energy conserved (no friction or driving)", "uniform disk rolling without slipping on one fixed surface", "speeds in the surface's rest frame", "units"]
+evidence = ["drafts/packages/physics/oscillations.ov", "drafts/packages/physics/rolling.ov", "tests/v1/test_physics_oscillations.py"]
+exclusions = ["large amplitudes", "damping and driving", "several coordinates (normal modes)", "slipping or rolling with friction losses", "bodies other than a uniform disk"]
+
 [capabilities.jee_advanced_2025]
 status = "partial"
 title = "JEE Advanced 2025: 30 reviewed answer-key cases"

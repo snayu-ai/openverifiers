@@ -1,0 +1,41 @@
+# physics.rolling: a uniform disk rolling without slipping.
+# Draft (D-025): not approved by the founder. --strict never loads it.
+package physics.rolling @0.1
+
+# Context (D-035). One uniform disk, at one instant, rolling without slipping
+# on one fixed surface, with speeds measured in that surface's rest frame
+# (taken as inertial). `speed` is the speed of the disk's centre and `spin` the
+# magnitude of its angular velocity about its own axis. Rolling without
+# slipping: the point in contact is at rest, so speed = r * spin. This holds on
+# a flat or a curved surface, with r the disk's own radius.
+fact type RollingDisk {
+  property m: Mass
+  property r: Length
+  property inertia: MomentOfInertia
+  property speed: Velocity
+  property spin: AngularVelocity
+  property kinetic: Energy
+  invariant sizes: m > 0 r > 0 speed >= 0
+  # The moment of inertia of a uniform disk about its axis.
+  invariant uniform_disk: 2 * inertia = m * r * r
+  invariant rolling: speed = r * spin
+  # The kinetic energy of a rigid body: that of its centre of mass, plus that
+  # of its rotation about the centre of mass.
+  invariant kinetic_energy: 2 * kinetic = m * speed * speed + inertia * spin * spin
+  theorem rolling_energy: 4 * kinetic = 3 * m * speed * speed
+}
+
+test a_rolling_disk_carries_half_again_its_translational_energy {
+  scenario rolling_s uses physics.rolling { }
+  query FIND ?e WHERE RollingDisk{ m = 2 kg, r = 10 cm, speed = 2 m/s, kinetic = ?e }
+  expect PROVEN 6 J
+  query COUNTEREXAMPLE RollingDisk.rolling_energy
+  expect PROVEN
+}
+
+test a_spin_that_slips_is_not_rolling {
+  scenario slipping_s uses physics.rolling { }
+  query FIND ?e WHERE RollingDisk{ m = 2 kg, r = 10 cm, speed = 2 m/s, spin = 30 s^-1,
+                                   kinetic = ?e }
+  expect REFUTED
+}

@@ -1,0 +1,45 @@
+# JEE (Advanced) 2025, paper 1, physics Q7 (see list.json). Formalization only.
+#
+# Three strings S1, S2, S3 of linear densities mu, 4 mu and 16 mu are joined in
+# a line: S1 to S2 at P, S2 to S3 at Q, and S3's far end is tied to a wall. A
+# generator at S1's free end sends y = y0 cos(omega t - k x) along S1. Which are
+# correct:
+# (A) the first reflection at P is alpha1 y0 cos(omega t + k x + pi), alpha1 > 0;
+# (B) the first transmission through P is alpha2 y0 cos(omega t - k x), alpha2 > 0;
+# (C) the first reflection at Q is alpha3 y0 cos(omega t - k x + pi), alpha3 > 0;
+# (D) the first transmission through Q is alpha4 y0 cos(omega t - 4 k x), alpha4 > 0.
+# Reading: the joined strings share one tension (they are at rest in a line,
+# with massless joints) and the wave keeps the generator's frequency. y0 > 0.
+# As the options' forms imply, each wave is compared at its own junction (x
+# measured from it, along the generator's direction): an option holds when its
+# signed wavenumber q (the wave is a cos(omega t - q x)) and the sign of its
+# amplitude a match. alpha y0 cos(... + pi) with alpha > 0 is a wave with a < 0.
+# Each option is read for every mu, tension, omega > 0. The first wave to reach Q
+# is the one first transmitted through P.
+package bench.jee2025_phys_p1q7
+import physics.waves
+
+fact type ThreeStrings {
+  property mu: "kg/m"
+  property y0: Length
+  property k: "m^-1"
+  property P: StringJunction
+  property Q: StringJunction
+  invariant generator: y0 > 0 P.amplitude_in = y0 P.incident.k = k
+  invariant densities: P.incident.mu = mu P.beyond.mu = 4 * mu Q.beyond.mu = 16 * mu
+  # Q's incident wave is P's first transmitted wave, on S2.
+  invariant S2: Q.incident.mu = P.beyond.mu Q.incident.tension = P.beyond.tension
+                Q.incident.omega = P.beyond.omega Q.incident.k = P.beyond.k
+                Q.amplitude_in = P.transmitted_amplitude
+  theorem option_A: P.reflected_wavenumber = -k P.reflected_amplitude < 0
+  theorem option_B: P.transmitted_wavenumber = k P.transmitted_amplitude > 0
+  theorem option_C: Q.reflected_wavenumber = k Q.reflected_amplitude < 0
+  theorem option_D: Q.transmitted_wavenumber = 4 * k Q.transmitted_amplitude > 0
+}
+
+scenario jee2025_phys_p1q7 uses bench.jee2025_phys_p1q7 {
+  query COUNTEREXAMPLE ThreeStrings.option_A
+  query COUNTEREXAMPLE ThreeStrings.option_B
+  query COUNTEREXAMPLE ThreeStrings.option_C
+  query COUNTEREXAMPLE ThreeStrings.option_D
+}

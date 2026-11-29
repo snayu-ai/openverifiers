@@ -1,0 +1,52 @@
+# JEE (Advanced) 2025, paper 1, physics Q1 (see list.json). Formalization only.
+#
+# A uniform disk of radius r and mass m rolls without slipping on the inside of
+# a fixed ring of radius R > r, in a vertical plane. A spring of constant k joins
+# the disk's centre to a point on the ring and stretches or compresses only
+# along the ring's periphery (Hooke's law). At equilibrium the disk is at the
+# bottom. For small displacements the period is T = 2 pi / omega. Which is
+# omega: (A) sqrt((2/3)(g/(R - r) + k/m)); (B) sqrt(2g/(3(R - r)) + k/m);
+# (C) sqrt((1/6)(g/(R - r) + k/m)); (D) sqrt((1/4)(g/(R - r) + k/m)).
+# Reading: theta is the angle of the disk's centre from the bottom, about the
+# ring's centre, so the centre moves on a circle of radius R - r and its speed
+# is (R - r) dtheta/dt. The spring is unstretched at the equilibrium, and its
+# extension is the arc the disk's centre moves along the periphery, (R - r)
+# theta (the spring holds the centre, whose path has radius R - r; the
+# contact-point arc R theta would match no option). At the bottom gravity and
+# the normal force have no tangential part, so the spring is unstretched there. For small theta the potential energy above the equilibrium is
+# m g (R - r)(1 - cos theta) + (1/2) k ((R - r) theta)^2, which is
+# (1/2)(m g (R - r) + k (R - r)^2) theta^2 to second order. Each option is read
+# for every m, r, R > r, k and g > 0.
+package bench.jee2025_phys_p1q1
+import physics.oscillations
+import physics.rolling
+
+fact type DiskInRing {
+  property m: Mass
+  property r: Length
+  property R: Length
+  property k: "N/m"
+  property gravity: Accel
+  property motion: SmallOscillation
+  property disk_at_centre: RollingDisk
+  # m > 0 and r > 0 come from RollingDisk (the_disk below).
+  invariant given: R > r k > 0 gravity > 0
+  invariant the_disk: disk_at_centre.m = m disk_at_centre.r = r
+  # Small theta: the potential energy is (1/2) stiffness theta^2 (Reading).
+  invariant small_angle_potential: motion.stiffness = m * gravity * (R - r) + k * (R - r) ^ 2
+  # As the disk passes the bottom, theta changes at omega * amplitude. Its kinetic
+  # energy there fixes motion.inertia, which is not stated.
+  invariant passing_the_bottom: disk_at_centre.speed = (R - r) * motion.omega * motion.amplitude
+                                motion.centre_energy = disk_at_centre.kinetic
+  theorem option_A: 3 * motion.omega ^ 2 * (R - r) * m = 2 * (gravity * m + k * (R - r))
+  theorem option_B: 3 * motion.omega ^ 2 * (R - r) * m = 2 * gravity * m + 3 * k * (R - r)
+  theorem option_C: 6 * motion.omega ^ 2 * (R - r) * m = gravity * m + k * (R - r)
+  theorem option_D: 4 * motion.omega ^ 2 * (R - r) * m = gravity * m + k * (R - r)
+}
+
+scenario jee2025_phys_p1q1 uses bench.jee2025_phys_p1q1 {
+  query COUNTEREXAMPLE DiskInRing.option_A
+  query COUNTEREXAMPLE DiskInRing.option_B
+  query COUNTEREXAMPLE DiskInRing.option_C
+  query COUNTEREXAMPLE DiskInRing.option_D
+}

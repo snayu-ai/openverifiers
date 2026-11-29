@@ -1,0 +1,62 @@
+# JEE (Advanced) 2025, paper 2, physics Q6 (see list.json). Formalization only.
+#
+# Two identical concave mirrors of focal length f face each other on a common
+# principal axis; f is much larger than the mirrors. A glass slab of thickness t
+# and index n stands midway between them, perpendicular to the axis, with a
+# point source S at its centre on the axis. Which separations of the mirrors
+# form the image on S itself: (A) 4f + (1 - 1/n) t; (B) 2f + (1 - 1/n) t;
+# (C) 4f + (n - 1) t; (D) 2f + (n - 1) t.
+# Reading: "f much larger than the mirrors" means paraxial rays. The light from S
+# that reaches the first mirror reflects, crosses the slab, reflects at the
+# second mirror and comes back; the image is formed on S when that returning
+# beam converges to S. (By symmetry, light that leaves S towards the second
+# mirror does the same.) This return counts every image on S: if one reflection
+# already images S on itself, the light also returns to S after the second.
+# Air surrounds the slab. Each option is read as: for every f, t > 0 and n > 1
+# for which the slab fits between the mirrors, that separation forms the image
+# on S.
+package bench.jee2025_phys_p2q6
+import physics.optics
+
+fact type FacingMirrors {
+  property f: Length
+  property thickness: Length
+  property n: Real
+  property separation: Length
+  property glass_half: Medium
+  property air_gap: Medium
+  property source: AxialPoint
+  property first: SphericalMirror
+  property across: Transfer
+  property second: SphericalMirror
+  invariant given: f > 0 thickness > 0 n > 1
+  invariant identical_concave: first.focal = f second.focal = f
+  invariant in_air: first.index = 1 second.index = 1
+  # S is at the centre of the slab: half the slab, then one air gap, on each side.
+  invariant slab: glass_half.index = n glass_half.length * 2 = thickness
+  invariant midway: air_gap.index = 1 2 * air_gap.length + thickness = separation
+  # Light from S reaches the first mirror from the point S.
+  invariant from_S: source.point = glass_half.reduced + air_gap.reduced
+                    first.vergence_in = source.vergence
+  # From the first mirror to the second: one air gap, the whole slab, one air gap.
+  invariant to_second: across.reduced = 2 * (glass_half.reduced + air_gap.reduced)
+                       across.vergence_in = first.vergence_out
+                       second.vergence_in = across.vergence_out
+  # The returning beam converges to S, which lies the same reduced distance in
+  # front of the second mirror (AxialPoint: vergence * point = 1, point < 0 ahead).
+  theorem option_A: separation * n = 4 * f * n + (n - 1) * thickness
+                    -> second.vergence_out * source.point = -1
+  theorem option_B: separation * n = 2 * f * n + (n - 1) * thickness
+                    -> second.vergence_out * source.point = -1
+  theorem option_C: separation = 4 * f + (n - 1) * thickness
+                    -> second.vergence_out * source.point = -1
+  theorem option_D: separation = 2 * f + (n - 1) * thickness
+                    -> second.vergence_out * source.point = -1
+}
+
+scenario jee2025_phys_p2q6 uses bench.jee2025_phys_p2q6 {
+  query COUNTEREXAMPLE FacingMirrors.option_A
+  query COUNTEREXAMPLE FacingMirrors.option_B
+  query COUNTEREXAMPLE FacingMirrors.option_C
+  query COUNTEREXAMPLE FacingMirrors.option_D
+}

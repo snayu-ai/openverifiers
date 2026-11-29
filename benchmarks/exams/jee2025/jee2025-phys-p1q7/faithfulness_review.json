@@ -1,0 +1,12 @@
+{
+  "reviewer": "Claude subagent, gold-blind (saw only the question text, the case, answer.json and the imported libraries)",
+  "date": "2026-11-29",
+  "verdict": "faithful",
+  "issues": [
+    "Positions are measured from each junction, which drops constant phases (such as -2kL for the wave reflected at P); this matches how the options are written and how examiners read them.",
+    "Independent working: wavenumbers k, 2k, 4k; reflection -1/3 at P and Q; A (q = -k, a < 0) and D (q = 4k, a > 0) hold, B (q = 2k, not k) and C (q = -2k, not +k) fail. The junction links and the answer map are correct."
+  ],
+  "library_issues": [
+    "physics.waves: one tension and one frequency at a joint is a physical assumption (massless joint, strings at rest in a line), not a definition. Applied: it is now a law with that comment."
+  ]
+}

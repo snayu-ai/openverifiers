@@ -1,0 +1,15 @@
+{
+  "reviewer": "Claude subagent, gold-blind (saw only the question text, the case, answer.json and the imported libraries)",
+  "date": "2026-11-29",
+  "verdict": "faithful_with_notes",
+  "issues": [
+    "The reading counts the two-reflection return; one reflection images S on itself only at reduced distance 2f, a subset of {f, 2f}, so the selection is unchanged. Applied: the Reading says so.",
+    "Air gaps are non-negative, so instances where the slab would not fit between the mirrors are excluded; fair (such a slab is not physical). Applied: the Reading says so.",
+    "Independent working: the beam returns to S exactly when S's reduced distance to each mirror is f or 2f; A and B give these, C and D do not. The encoding of each option and the answer map are correct."
+  ],
+  "library_issues": [
+    "physics.optics: 'in air' was only a comment for mirrors and lenses. Applied: the mirror law takes the facing medium's index (f (V_in - V_out) = n), and ThinLens requires index = 1.",
+    "physics.optics: Transfer's propagation formula is physics (rectilinear propagation). Applied: it is now a law.",
+    "physics.optics: plane mirrors and plane surfaces (infinite radius) and collimated sources cannot be instances; documented, harmless here."
+  ]
+}

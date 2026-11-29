@@ -1,0 +1,42 @@
+# physics.oscillations: small oscillations by the energy method.
+# Draft (D-025): not approved by the founder. --strict never loads it.
+package physics.oscillations @0.1
+
+# Context (D-035). One system with one coordinate, an angle theta measured from
+# a stable equilibrium, in one inertial frame, with no friction losses. For
+# small theta its kinetic energy is (1/2) inertia (dtheta/dt)^2 and its
+# potential energy, above the equilibrium, (1/2) stiffness theta^2. It moves
+# in simple harmonic motion theta = amplitude cos(omega t): at the release
+# (theta = amplitude) it is at rest, and as it passes theta = 0 its rate is
+# omega * amplitude.
+fact type SmallOscillation {
+  property inertia: MomentOfInertia
+  property stiffness: "N*m"
+  property omega: AngularVelocity
+  property amplitude: Real
+  property release_energy: Energy
+  property centre_energy: Energy
+  invariant positive: inertia > 0 stiffness > 0 omega > 0 amplitude > 0
+  invariant at_release: 2 * release_energy = stiffness * amplitude * amplitude
+  invariant at_centre: 2 * centre_energy = inertia * (omega * amplitude) ^ 2
+  # The mechanical energy is conserved: no friction and no driving.
+  law energy_conservation: centre_energy = release_energy
+  theorem frequency: omega * omega * inertia = stiffness
+}
+
+test the_energy_method_gives_the_frequency {
+  scenario energy_method_s uses physics.oscillations { }
+  query FIND ?w WHERE SmallOscillation{ inertia = 2 kg*m^2, stiffness = 8 N*m, omega = ?w,
+                                        amplitude = 0.1 }
+  expect PROVEN 2 s^-1
+  query COUNTEREXAMPLE SmallOscillation.frequency
+  expect PROVEN
+}
+
+test energy_is_not_created {
+  scenario energy_kept_s uses physics.oscillations { }
+  query FIND ?w WHERE SmallOscillation{ inertia = 2 kg*m^2, stiffness = 8 N*m, omega = ?w,
+                                        amplitude = 0.1, release_energy = 0.04 J,
+                                        centre_energy = 0.05 J }
+  expect REFUTED
+}

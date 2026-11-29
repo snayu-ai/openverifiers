@@ -1,0 +1,196 @@
+# physics.optics: paraxial geometric optics on one axis (Gaussian optics).
+# Draft (D-025): not approved by the founder. --strict never loads it.
+package physics.optics @0.1
+
+# Context (D-035). Every class here is one element, or one stretch of medium,
+# on one shared optical axis, for paraxial rays (close to the axis and at small
+# angles to it). A beam is described at one reference plane (one element's
+# side) by its reduced vergence V, in m^-1:
+#   - the beam diverges from an axial point at reduced distance x behind the
+#     plane (against the direction the light travels), and V * x = 1;
+#   - x < 0 means it converges to the point at reduced distance -x ahead;
+#   - collimated light has V = 0 and no point.
+# A reduced distance is a distance divided by the refractive index of the
+# medium it lies in, so a plane interface between media leaves V unchanged
+# (apparent depth is a reduced distance). After a reflection, "ahead" is the
+# new direction of travel, away from the mirror. Vergences of different
+# elements or sides are different contexts: a case joins them only through
+# the classes below.
+
+# A stretch of one uniform medium along the axis.
+fact type Medium {
+  property length: Length
+  property index: Real
+  property reduced: Length
+  invariant physical: length >= 0 index >= 1
+  invariant reduced_length: reduced * index = length
+}
+
+# The axial point a beam diverges from (point > 0) or converges to (point < 0),
+# at a signed reduced distance from the reference plane. A collimated beam
+# has no such point, and is not an instance.
+fact type AxialPoint {
+  property vergence: "m^-1"
+  property point: Length
+  invariant definition: vergence * point = 1
+}
+
+# Free travel over a reduced distance (the beam's point moves `reduced` further
+# behind the plane). Light that comes to a focus exactly at the far plane is
+# not an instance.
+fact type Transfer {
+  property reduced: Length
+  property vergence_in: "m^-1"
+  property vergence_out: "m^-1"
+  invariant forward: reduced >= 0
+  # Light travels in straight lines, so the point is `reduced` further back.
+  law rectilinear: vergence_out * (1 + reduced * vergence_in) = vergence_in
+  # Collimated light stays collimated over any distance.
+  theorem collimated_stays: vergence_in = 0 -> vergence_out = 0
+}
+
+# A spherical mirror facing a medium of refractive index `index` (1 in air),
+# with focal length `focal` (concave > 0, convex < 0) and radius of curvature
+# `radius` of the same sign. vergence_in is the light arriving, vergence_out
+# the light leaving after the reflection.
+fact type SphericalMirror {
+  property index: Real
+  property radius: Length
+  property focal: Length
+  property vergence_in: "m^-1"
+  property vergence_out: "m^-1"
+  invariant medium: index >= 1
+  # The law of reflection, for paraxial rays: f = R / 2, and the mirror
+  # equation 1/u + 1/v = 1/f (u, v positive in front of the mirror), in
+  # reduced vergences n/u + n/v = n/f.
+  law paraxial_reflection: radius = 2 * focal
+                           focal * (vergence_in - vergence_out) = index
+  # A point source at the focus gives a collimated beam, and a collimated beam
+  # comes to a focus at the focal point in front of the mirror.
+  theorem source_at_focus: vergence_in * focal = index -> vergence_out = 0
+  theorem collimated_to_focus: vergence_in = 0 -> vergence_out * focal = -index
+  # A point source at the centre of curvature is imaged on itself.
+  theorem centre_on_itself: vergence_in * radius = index
+                            -> vergence_out * radius = -index
+}
+
+# A thin lens in air, with focal length `focal` (converging > 0, diverging < 0).
+# Its focal length depends on the surrounding medium, so this class holds in
+# air only (index 1).
+fact type ThinLens {
+  property index: Real
+  property focal: Length
+  property vergence_in: "m^-1"
+  property vergence_out: "m^-1"
+  # Refraction at the two surfaces, for paraxial rays and negligible thickness:
+  # the thin-lens equation 1/v - 1/u = 1/f in the Cartesian convention.
+  invariant in_air: index = 1
+  law paraxial_thin_lens: focal * (vergence_in - vergence_out) = 1
+  theorem source_at_focus: vergence_in * focal = 1 -> vergence_out = 0
+}
+
+# One spherical interface from a medium of index n1 into one of index n2. The
+# radius is positive when the centre of curvature is ahead (in n2). Vergences
+# are reduced: V = n / x.
+fact type RefractingSurface {
+  property n1: Real
+  property n2: Real
+  property radius: Length
+  property vergence_in: "m^-1"
+  property vergence_out: "m^-1"
+  invariant indices: n1 >= 1 n2 >= 1
+  # Snell's law, for paraxial rays: n2/v - n1/u = (n2 - n1)/R (Cartesian).
+  law paraxial_refraction: radius * (vergence_in - vergence_out) = n2 - n1
+}
+
+test a_source_at_the_centre_of_curvature_is_imaged_on_itself {
+  scenario centre_s uses physics.optics { }
+  query FIND ?v WHERE SphericalMirror{ index = 1, radius = 1 m, focal = 50 cm, vergence_in = 1 m^-1,
+                                       vergence_out = ?v }
+  expect PROVEN -1 m^-1
+}
+
+test a_concave_mirror_images_a_far_object_inside_its_centre {
+  scenario far_object_s uses physics.optics { }
+  # Object 25 cm in front of a concave mirror of focal length 10 cm: image 1/6 m in front.
+  query FIND ?v WHERE SphericalMirror{ index = 1, radius = 20 cm, focal = 10 cm, vergence_in = 4 m^-1,
+                                       vergence_out = ?v }
+  expect PROVEN -6 m^-1
+}
+
+test a_convex_mirror_gives_a_virtual_image {
+  scenario convex_s uses physics.optics { }
+  # Object 20 cm in front of a convex mirror of focal length -20 cm: image 10 cm behind.
+  query FIND ?v WHERE SphericalMirror{ index = 1, radius = -40 cm, focal = -20 cm, vergence_in = 5 m^-1,
+                                       vergence_out = ?v }
+  expect PROVEN 10 m^-1
+}
+
+test a_mirror_radius_must_be_twice_its_focal_length {
+  scenario radius_s uses physics.optics { }
+  query FIND ?v WHERE SphericalMirror{ index = 1, radius = 10 cm, focal = 10 cm, vergence_in = 1 m^-1,
+                                       vergence_out = ?v }
+  expect REFUTED
+}
+
+test apparent_depth_is_a_reduced_distance {
+  scenario apparent_depth_s uses physics.optics { }
+  # A coin 12 cm deep in water of index 4/3 appears 9 cm deep.
+  query FIND ?r WHERE Medium{ length = 12 cm, index = 4/3, reduced = ?r }
+  expect PROVEN 9 cm
+}
+
+test an_index_below_one_is_not_a_medium {
+  scenario low_index_s uses physics.optics { }
+  query FIND ?r WHERE Medium{ length = 12 cm, index = 1/2, reduced = ?r }
+  expect REFUTED
+}
+
+test a_source_at_a_lens_focus_gives_collimated_light {
+  scenario lens_focus_s uses physics.optics { }
+  query FIND ?v WHERE ThinLens{ focal = 20 cm, vergence_in = 5 m^-1, vergence_out = ?v }
+  expect PROVEN 0 m^-1
+}
+
+test a_converging_lens_forms_a_real_image {
+  scenario lens_real_s uses physics.optics { }
+  # Object 25 cm from a converging lens of focal length 20 cm: real image 1 m beyond.
+  query FIND ?v WHERE ThinLens{ focal = 20 cm, vergence_in = 4 m^-1, vergence_out = ?v }
+  expect PROVEN -1 m^-1
+}
+
+test refraction_at_a_convex_glass_surface {
+  scenario surface_s uses physics.optics { }
+  # Object in air 25 cm before a glass surface (n = 3/2) of radius +10 cm: the image
+  # is 150 cm inside the glass, reduced vergence -(3/2) / (1.5 m) = -1 m^-1.
+  query FIND ?v WHERE RefractingSurface{ n1 = 1, n2 = 3/2, radius = 10 cm,
+                                         vergence_in = 4 m^-1, vergence_out = ?v }
+  expect PROVEN -1 m^-1
+}
+
+test light_that_focuses_on_the_far_plane_is_not_a_transfer {
+  scenario focus_on_plane_s uses physics.optics { }
+  query FIND ?v WHERE Transfer{ reduced = 1 m, vergence_in = -1 m^-1, vergence_out = ?v }
+  expect REFUTED
+}
+
+test a_diverging_beam_weakens_with_distance {
+  scenario transfer_s uses physics.optics { }
+  # Diverging from a point 1 m behind; 1 m further on, the point is 2 m behind.
+  query FIND ?v WHERE Transfer{ reduced = 1 m, vergence_in = 1 m^-1, vergence_out = ?v }
+  expect PROVEN 0.5 m^-1
+}
+
+test the_optics_theorems_hold {
+  scenario optics_theorems_s uses physics.optics { }
+  query COUNTEREXAMPLE Transfer.collimated_stays
+  expect PROVEN
+  query COUNTEREXAMPLE SphericalMirror.source_at_focus
+  expect PROVEN
+  query COUNTEREXAMPLE SphericalMirror.collimated_to_focus
+  expect PROVEN
+  query COUNTEREXAMPLE SphericalMirror.centre_on_itself
+  expect PROVEN
+  query COUNTEREXAMPLE ThinLens.source_at_focus
+  expect PROVEN
+}
