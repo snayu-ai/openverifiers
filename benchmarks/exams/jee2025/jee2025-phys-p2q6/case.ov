@@ -10,8 +10,10 @@
 # that reaches the first mirror reflects, crosses the slab, reflects at the
 # second mirror and comes back; the image is formed on S when that returning
 # beam converges to S. (By symmetry, light that leaves S towards the second
-# mirror does the same.) This return counts every image on S: if one reflection
-# already images S on itself, the light also returns to S after the second.
+# mirror does the same.) Images on S after one or two reflections count: if one
+# reflection already images S on itself, the light also returns to S after the
+# second. Later returns are not considered (S can be imaged on itself after three
+# reflections, at reduced distance f/2 or 3f/2 from each mirror).
 # Air surrounds the slab. Each option is read as: for every f, t > 0 and n > 1
 # for which the slab fits between the mirrors, that separation forms the image
 # on S.

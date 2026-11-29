@@ -11,5 +11,23 @@
     "physics.optics: 'in air' was only a comment for mirrors and lenses. Applied: the mirror law takes the facing medium's index (f (V_in - V_out) = n), and ThinLens requires index = 1.",
     "physics.optics: Transfer's propagation formula is physics (rectilinear propagation). Applied: it is now a law.",
     "physics.optics: plane mirrors and plane surfaces (infinite radius) and collimated sources cannot be instances; documented, harmless here."
-  ]
+  ],
+  "re_review": {
+    "reviewer": "a second Claude subagent, gold-blind (saw only the question text, the case, answer.json, both libraries as on v1 at 0ad1c05 and an extract of docs/LANGUAGE.md); worked by hand, did not run the engine",
+    "date": "2026-11-29",
+    "why": "The first review read the libraries before its own notes were applied and without their test blocks. Packet 7 did not say so. This review read them as signed.",
+    "issues": [
+      "The Reading's 'This return counts every image on S' (added after the first review) was false: S is imaged on itself after three reflections at reduced distance f/2 or 3f/2. No option changes. Applied: the Reading says images after one or two reflections count.",
+      "The two-reflection reading decides option B; one reflection alone gives only A. Fair and disclosed.",
+      "first.index = 1 and second.index = 1 are needed and fair. Suggested: tie them to air_gap.index. Not applied: equivalent (air_gap.index = 1), and the engine then takes over two minutes instead of 20 s.",
+      "The excluded focus on the second mirror (reduced distance 3f/2) changes no option's verdict.",
+      "Independent working: A and B. The answer map is correct."
+    ],
+    "library_issues": [
+      "physics.optics: RefractingSurface does not exclude radius = 0, so the engine refutes a true statement (n1 = n2 gives no bending) at {kernel}. Confirmed by running it. Goes to packet 8.",
+      "physics.optics: comment placement, the context of Transfer over several media, and untested members. Goes to packet 8."
+    ],
+    "verdict": "faithful_with_notes",
+    "second_look": "The same reviewer read the corrected Reading: faithful, every sentence true, options unchanged (A, B). It also agreed that first.index = 1 and first.index = air_gap.index admit the same instances."
+  }
 }

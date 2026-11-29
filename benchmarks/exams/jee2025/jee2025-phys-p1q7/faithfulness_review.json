@@ -8,5 +8,19 @@
   ],
   "library_issues": [
     "physics.waves: one tension and one frequency at a joint is a physical assumption (massless joint, strings at rest in a line), not a definition. Applied: it is now a law with that comment."
-  ]
+  ],
+  "re_review": {
+    "reviewer": "a second Claude subagent, gold-blind (saw only the question text, the case, answer.json, both libraries as on v1 at 0ad1c05 and an extract of docs/LANGUAGE.md); worked by hand, did not run the engine",
+    "date": "2026-11-29",
+    "why": "The first review read the libraries before its own notes were applied and without their test blocks. Packet 7 did not say so. This review read them as signed.",
+    "issues": [
+      "The junction-origin reading is disclosed and needed. Nothing to change.",
+      "Independent working: A and D. The answer map is correct."
+    ],
+    "library_issues": [
+      "physics.waves: equal frequency at a joint follows from continuity, so it should be an invariant and not a law; the comment on it is imprecise. Goes to packet 8.",
+      "physics.waves: the theorems transmission_ratio and upright_into_rarer have no test. Goes to packet 8. (Both PROVEN when run.)"
+    ],
+    "verdict": "faithful_with_notes"
+  }
 }
