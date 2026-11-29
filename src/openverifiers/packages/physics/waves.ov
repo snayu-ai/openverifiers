@@ -1,5 +1,6 @@
 # physics.waves: harmonic transverse waves on taut strings, and junctions.
 # Approved by the founder (packet 1e2c61b48396), on signing the approval commit.
+# Corrected by packet 8 (ba54ed5723f2), on signing its approval commit.
 package physics.waves @0.1
 
 # Context (D-035). A wave belongs to one uniform string segment, at one angular
@@ -41,9 +42,12 @@ fact type StringJunction {
   property transmitted_wavenumber: "m^-1"
   invariant arriving: amplitude_in > 0
   # Strings at rest in a line with a massless joint have one tension (Newton's
-  # second law for the joint along the line), and the joint moves with the
-  # incident wave at every instant, so every wave there has its frequency.
-  law joined: beyond.tension = incident.tension beyond.omega = incident.omega
+  # second law for the joint along the line).
+  law one_tension: beyond.tension = incident.tension
+  # The joint is displaced by the incident and the reflected wave on one side and
+  # by the transmitted wave on the other. These agree at every instant (the two
+  # strings meet at one point), so every wave there has the incident frequency.
+  invariant one_frequency: beyond.omega = incident.omega
   # The two strings meet at one point, so the displacement is continuous there.
   invariant continuity: 1 + reflection = transmission
   # A massless junction: the net transverse force on it is zero, so the
@@ -103,6 +107,22 @@ test into_a_lighter_string_the_reflection_is_upright {
   expect PROVEN 1 cm
 }
 
+test the_reflected_wave_runs_back {
+  scenario back_s uses physics.waves { }
+  query FIND ?q WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, reflected_wavenumber = ?q }
+  expect PROVEN -2 m^-1
+}
+
+test joined_strings_cannot_have_different_frequencies {
+  scenario frequencies_s uses physics.waves { }
+  query FIND ?r WHERE StringJunction{
+    incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 },
+    beyond = StringWave{ mu = 0.04 kg/m, omega = 20 s^-1 }, amplitude_in = 3 cm, reflection = ?r }
+  expect REFUTED
+}
+
 test joined_strings_cannot_have_different_tensions {
   scenario tensions_s uses physics.waves { }
   query FIND ?r WHERE StringJunction{
@@ -117,7 +137,11 @@ test the_waves_theorems_hold {
   expect PROVEN
   query COUNTEREXAMPLE StringJunction.reflection_ratio
   expect PROVEN
+  query COUNTEREXAMPLE StringJunction.transmission_ratio
+  expect PROVEN
   query COUNTEREXAMPLE StringJunction.inverted_into_denser
+  expect PROVEN
+  query COUNTEREXAMPLE StringJunction.upright_into_rarer
   expect PROVEN
   query COUNTEREXAMPLE StringJunction.transmitted_upright
   expect PROVEN

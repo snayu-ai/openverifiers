@@ -1,5 +1,6 @@
 # physics.optics: paraxial geometric optics on one axis (Gaussian optics).
 # Approved by the founder (packet 1e2c61b48396), on signing the approval commit.
+# Corrected by packet 8 (ba54ed5723f2), on signing its approval commit.
 package physics.optics @0.1
 
 # Context (D-035). Every class here is one element, or one stretch of medium,
@@ -15,7 +16,8 @@ package physics.optics @0.1
 # (apparent depth is a reduced distance). After a reflection, "ahead" is the
 # new direction of travel, away from the mirror. Vergences of different
 # elements or sides are different contexts: a case joins them only through
-# the classes below.
+# the classes below. A case also equates a mirror's index, or a lens's, to the
+# index of the medium beside it; the classes cannot do that for it.
 
 # A stretch of one uniform medium along the axis.
 fact type Medium {
@@ -43,7 +45,9 @@ fact type Transfer {
   property vergence_in: "m^-1"
   property vergence_out: "m^-1"
   invariant forward: reduced >= 0
-  # Light travels in straight lines, so the point is `reduced` further back.
+  # Light travels in straight lines, so the point is `reduced` further back. Over
+  # several media, `reduced` is the sum of their reduced lengths: Snell's law for
+  # paraxial rays leaves the vergence unchanged at each plane interface.
   law rectilinear: vergence_out * (1 + reduced * vergence_in) = vergence_in
   # Collimated light stays collimated over any distance.
   theorem collimated_stays: vergence_in = 0 -> vergence_out = 0
@@ -82,16 +86,17 @@ fact type ThinLens {
   property focal: Length
   property vergence_in: "m^-1"
   property vergence_out: "m^-1"
+  invariant in_air: index = 1
   # Refraction at the two surfaces, for paraxial rays and negligible thickness:
   # the thin-lens equation 1/v - 1/u = 1/f in the Cartesian convention.
-  invariant in_air: index = 1
   law paraxial_thin_lens: focal * (vergence_in - vergence_out) = 1
   theorem source_at_focus: vergence_in * focal = 1 -> vergence_out = 0
 }
 
 # One spherical interface from a medium of index n1 into one of index n2. The
 # radius is positive when the centre of curvature is ahead (in n2). Vergences
-# are reduced: V = n / x.
+# are reduced: V = n / x. A plane interface has no finite radius and is not an
+# instance (it leaves the vergence unchanged).
 fact type RefractingSurface {
   property n1: Real
   property n2: Real
@@ -99,8 +104,11 @@ fact type RefractingSurface {
   property vergence_in: "m^-1"
   property vergence_out: "m^-1"
   invariant indices: n1 >= 1 n2 >= 1
+  invariant curved: radius != 0
   # Snell's law, for paraxial rays: n2/v - n1/u = (n2 - n1)/R (Cartesian).
   law paraxial_refraction: radius * (vergence_in - vergence_out) = n2 - n1
+  # Between media of one index there is no bending.
+  theorem same_index: n1 = n2 -> vergence_out = vergence_in
 }
 
 test a_source_at_the_centre_of_curvature_is_imaged_on_itself {
@@ -124,6 +132,14 @@ test a_convex_mirror_gives_a_virtual_image {
   query FIND ?v WHERE SphericalMirror{ index = 1, radius = -40 cm, focal = -20 cm, vergence_in = 5 m^-1,
                                        vergence_out = ?v }
   expect PROVEN 10 m^-1
+}
+
+test a_mirror_facing_a_medium_focuses_collimated_light_at_its_focal_point {
+  scenario immersed_s uses physics.optics { }
+  # Index 2, focal length 50 cm: reduced distance 25 cm ahead, vergence -4 m^-1.
+  query FIND ?v WHERE SphericalMirror{ index = 2, radius = 1 m, focal = 50 cm, vergence_in = 0 m^-1,
+                                       vergence_out = ?v }
+  expect PROVEN -4 m^-1
 }
 
 test a_mirror_radius_must_be_twice_its_focal_length {
@@ -159,6 +175,12 @@ test a_converging_lens_forms_a_real_image {
   expect PROVEN -1 m^-1
 }
 
+test a_lens_outside_air_is_not_an_instance {
+  scenario wet_lens_s uses physics.optics { }
+  query FIND ?v WHERE ThinLens{ index = 4/3, focal = 20 cm, vergence_in = 5 m^-1, vergence_out = ?v }
+  expect REFUTED
+}
+
 test refraction_at_a_convex_glass_surface {
   scenario surface_s uses physics.optics { }
   # Object in air 25 cm before a glass surface (n = 3/2) of radius +10 cm: the image
@@ -168,9 +190,22 @@ test refraction_at_a_convex_glass_surface {
   expect PROVEN -1 m^-1
 }
 
+test a_surface_of_zero_radius_is_not_an_instance {
+  scenario zero_radius_s uses physics.optics { }
+  query FIND ?v WHERE RefractingSurface{ n1 = 1, n2 = 1, radius = 0 m,
+                                         vergence_in = 4 m^-1, vergence_out = ?v }
+  expect REFUTED
+}
+
 test light_that_focuses_on_the_far_plane_is_not_a_transfer {
   scenario focus_on_plane_s uses physics.optics { }
   query FIND ?v WHERE Transfer{ reduced = 1 m, vergence_in = -1 m^-1, vergence_out = ?v }
+  expect REFUTED
+}
+
+test a_negative_distance_is_not_a_transfer {
+  scenario backwards_s uses physics.optics { }
+  query FIND ?v WHERE Transfer{ reduced = -1 m, vergence_in = 2 m^-1, vergence_out = ?v }
   expect REFUTED
 }
 
@@ -192,5 +227,7 @@ test the_optics_theorems_hold {
   query COUNTEREXAMPLE SphericalMirror.centre_on_itself
   expect PROVEN
   query COUNTEREXAMPLE ThinLens.source_at_focus
+  expect PROVEN
+  query COUNTEREXAMPLE RefractingSurface.same_index
   expect PROVEN
 }
