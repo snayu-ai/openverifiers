@@ -1,5 +1,5 @@
 # physics.oscillations: small oscillations by the energy method.
-# Draft (D-025): not approved by the founder. --strict never loads it.
+# Approved by the founder (packet 1e2c61b48396), on signing the approval commit.
 package physics.oscillations @0.1
 
 # Context (D-035). One system with one coordinate, an angle theta measured from

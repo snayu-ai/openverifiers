@@ -52,8 +52,7 @@ def test_capability_manifest_is_valid_and_explicit_about_context() -> None:
             in entries["agent_repository_change_gate"]["contexts"])
     assert "remote execution" in entries["agent_repository_change_gate"]["exclusions"]
     drafts = {name for name, entry in entries.items() if entry["draft"]}
-    assert drafts == {"physics_optics", "physics_waves",       # held for packet 7
-                      "physics_small_oscillations"}
+    assert drafts == set()                     # packet 7 approved the last drafts
     assert not entries["jee_advanced_2025"]["draft"]
     frameless = entries["frameless_physics"]
     assert frameless["status"] == "partial" and not frameless["draft"]
@@ -78,4 +77,4 @@ def test_capability_matrix_renders_only_recorded_scope() -> None:
     assert "SUPPORTED   agent_workflow_checklist" in text
     assert "PARTIAL     agent_repository_change_gate" in text
     assert "physics_frames: One-dimensional fixed-frame Galilean kinematics" in text
-    assert "agent_repository_change_gate: " in text and text.count("[DRAFT") == 3  # packet 7
+    assert "agent_repository_change_gate: " in text and text.count("[DRAFT") == 0  # packet 7

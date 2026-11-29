@@ -1,5 +1,5 @@
 # physics.optics: paraxial geometric optics on one axis (Gaussian optics).
-# Draft (D-025): not approved by the founder. --strict never loads it.
+# Approved by the founder (packet 1e2c61b48396), on signing the approval commit.
 package physics.optics @0.1
 
 # Context (D-035). Every class here is one element, or one stretch of medium,
