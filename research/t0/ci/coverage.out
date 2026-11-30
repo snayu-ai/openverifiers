@@ -1,0 +1,44 @@
+openverifiers.__file__ = /Users/arjo/Work/snayu/research/research_root/openverifiers-t0/src/openverifiers/__init__.py
+HEAD = bae06b1 (plus uncommitted T0 changes)
+Mon Nov 30 10:06:20 +06 2026
+$ python -m coverage run -m pytest -q tests/v1
+........................................................................ [ 15%]
+........................................................................ [ 31%]
+......................................................................s. [ 47%]
+........................................................................ [ 63%]
+........................................................................ [ 78%]
+........................................................................ [ 94%]
+........................                                                 [100%]
+455 passed, 1 skipped, 4 deselected in 822.36s (0:13:42)
+pytest exit: 0
+$ python -m coverage report
+Name                                    Stmts   Miss  Cover
+-----------------------------------------------------------
+src/openverifiers/checker/__init__.py       3      0   100%
+src/openverifiers/checker/check.py        240      1    99%
+src/openverifiers/checker/objects.py       38      0   100%
+src/openverifiers/checker/verdict.py       99      1    99%
+src/openverifiers/kernel/__init__.py        3      0   100%
+src/openverifiers/kernel/evaluate.py      187      5    97%
+src/openverifiers/kernel/strata.py         48      1    98%
+src/openverifiers/raw/__init__.py           5      0   100%
+src/openverifiers/raw/builtins.py          85      3    96%
+src/openverifiers/raw/canon.py             98      0   100%
+src/openverifiers/raw/certificate.py      243      5    98%
+src/openverifiers/raw/formula.py          420     18    96%
+src/openverifiers/raw/interval.py         126      0   100%
+src/openverifiers/raw/labels.py            50      1    98%
+src/openverifiers/raw/numeric.py           33      1    97%
+src/openverifiers/raw/program.py          149      0   100%
+src/openverifiers/raw/qpi.py               86      0   100%
+src/openverifiers/raw/surd.py              84      0   100%
+src/openverifiers/raw/terms.py             70      2    97%
+src/openverifiers/raw/trace.py             83      0   100%
+src/openverifiers/state/__init__.py         0      0   100%
+src/openverifiers/state/export.py          38      4    89%
+src/openverifiers/state/hash.py            14      0   100%
+src/openverifiers/state/load.py            23      0   100%
+-----------------------------------------------------------
+TOTAL                                    2225     42    98%
+coverage report exit: 0
+Mon Nov 30 10:20:03 +06 2026

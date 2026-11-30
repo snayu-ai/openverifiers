@@ -1,0 +1,8 @@
+openverifiers.__file__ = /Users/arjo/Work/snayu/research/research_root/openverifiers-t0/src/openverifiers/__init__.py
+HEAD = bae06b1 (plus uncommitted T0 changes)
+Mon Nov 30 10:24:50 +06 2026
+$ python -m pytest -q -m bench
+....                                                                     [100%]
+4 passed, 766 deselected in 3.63s
+pytest exit: 0
+Mon Nov 30 10:24:54 +06 2026

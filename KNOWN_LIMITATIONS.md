@@ -232,3 +232,26 @@ milestone. Newest milestone first.
 - **Dependencies from `ov audit --dag` can be larger than minimal.** Each
   deletion trial has a shorter time limit, and a premise is kept when the
   trial times out. Never smaller than the real set.
+
+## Backlog T0: solved equations dropped a side condition (2026-11-30, draft, branch `fix/t0-division`)
+
+- **Was: a false PROVEN at kernel trust.** The lowering solves an equation for its one
+  unknown slot by inverting `+ - * /` one at a time. `x / o = r` became `x = r * o` and
+  `o / x = r` became `x = o / r`, dropping `o != 0`. So `n / d = 7, d = 0` gave PROVEN
+  `n = 0 {kernel}` (`research/experiments/ratio.ov`), and the same through a rule's
+  premise. The generated test found 56 such cases out of 816 at `bae06b1`, all with a
+  zero divisor, in axiom conclusions and premises.
+- **Status: fixed on the branch, not merged.** Every solved assignment is followed by the
+  original equation as a comparison, so a value counts only if it satisfies the equation
+  as written (exact, partial `/`). A stated fact whose divisor is 0 is now also false
+  (`_undefined`). The three cases give UNKNOWN. `tests/v1/test_t0_division.py`.
+- **Why the checker accepted it.** The checker checks that the trace is a derivation in
+  the lowered RawOV program; it does not relate rules back to the OV source. The
+  lowering is therefore part of the effective trust base of every rule-based `{kernel}`
+  answer, but `scripts/tcb_size.py` does not count it. Open for the founder.
+- **Open: UNKNOWN, not INCONSISTENT.** `n / d = 7, d = 0` is unsatisfiable under partial
+  division; OV now says UNKNOWN. Whether such equations should be constraints that
+  derive INCONSISTENT is a meaning question.
+- **Not covered:** the object layer's solvers (`objects/solve.py`, z3;
+  `objects/qpi_lift.py`, sympy) were not tested for dropped side conditions here. The rule
+  layer refuses `^` (E402) and has no `sqrt` or `ln` (E201).

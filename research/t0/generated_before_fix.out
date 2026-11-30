@@ -1,0 +1,148 @@
+FFF.FFF.                                                                 [100%]
+=================================== FAILURES ===================================
+____________________ test_zero_divisor_is_not_proven[ratio] ____________________
+
+src = 'package ratio\ntype Box { numerator: Real, divisor: Real }\npredicate ratio(b: Box, r: Real) world open\naxiom quotie...ntity box: Box\n    fact ratio(box, 7)\n    fact box.divisor = 0\n  }\n  query FIND ?n WHERE t.box.numerator = ?n\n}\n'
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_zero_divisor_is_not_prove0')
+
+    @pytest.mark.parametrize("src", [
+        RATIO % ("divisor", "numerator"),     # research/experiments/ratio.ov: was PROVEN n = 0
+        RATIO % ("numerator", "divisor"),     # research/t0/ratio_divisor.ov: was PROVEN d = 0
+        PREMISE,                              # research/t0/premise_div.ov: was PROVEN f = 0
+    ], ids=["ratio", "ratio_divisor", "premise_div"])
+    def test_zero_divisor_is_not_proven(src: str, tmp_path: Path) -> None:
+>       assert run(src, tmp_path) == [("UNKNOWN", [])]
+E       AssertionError: assert [('PROVEN', [Fraction(0, 1)])] == [('UNKNOWN', [])]
+E         
+E         At index 0 diff: ('PROVEN', [Fraction(0, 1)]) != ('UNKNOWN', [])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:77: AssertionError
+________________ test_zero_divisor_is_not_proven[ratio_divisor] ________________
+
+src = 'package ratio\ntype Box { numerator: Real, divisor: Real }\npredicate ratio(b: Box, r: Real) world open\naxiom quotie...ntity box: Box\n    fact ratio(box, 7)\n    fact box.numerator = 0\n  }\n  query FIND ?n WHERE t.box.divisor = ?n\n}\n'
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_zero_divisor_is_not_prove1')
+
+    @pytest.mark.parametrize("src", [
+        RATIO % ("divisor", "numerator"),     # research/experiments/ratio.ov: was PROVEN n = 0
+        RATIO % ("numerator", "divisor"),     # research/t0/ratio_divisor.ov: was PROVEN d = 0
+        PREMISE,                              # research/t0/premise_div.ov: was PROVEN f = 0
+    ], ids=["ratio", "ratio_divisor", "premise_div"])
+    def test_zero_divisor_is_not_proven(src: str, tmp_path: Path) -> None:
+>       assert run(src, tmp_path) == [("UNKNOWN", [])]
+E       AssertionError: assert [('PROVEN', [Fraction(0, 1)])] == [('UNKNOWN', [])]
+E         
+E         At index 0 diff: ('PROVEN', [Fraction(0, 1)]) != ('UNKNOWN', [])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:77: AssertionError
+_________________ test_zero_divisor_is_not_proven[premise_div] _________________
+
+src = 'package prem\ntype Box { numerator: Real, flag: Real }\npredicate scale(b: Box, k: Real) world open\naxiom lift(b: Bo...  entity box: Box\n    fact scale(box, 3)\n    fact box.numerator = 0\n  }\n  query FIND ?f WHERE t.box.flag = ?f\n}\n'
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_zero_divisor_is_not_prove2')
+
+    @pytest.mark.parametrize("src", [
+        RATIO % ("divisor", "numerator"),     # research/experiments/ratio.ov: was PROVEN n = 0
+        RATIO % ("numerator", "divisor"),     # research/t0/ratio_divisor.ov: was PROVEN d = 0
+        PREMISE,                              # research/t0/premise_div.ov: was PROVEN f = 0
+    ], ids=["ratio", "ratio_divisor", "premise_div"])
+    def test_zero_divisor_is_not_proven(src: str, tmp_path: Path) -> None:
+>       assert run(src, tmp_path) == [("UNKNOWN", [])]
+E       AssertionError: assert [('PROVEN', [Fraction(0, 1)])] == [('UNKNOWN', [])]
+E         
+E         At index 0 diff: ('PROVEN', [Fraction(0, 1)]) != ('UNKNOWN', [])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:77: AssertionError
+________________ test_candidate_with_zero_divisor_is_eliminated ________________
+
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_candidate_with_zero_divis0')
+
+    def test_candidate_with_zero_divisor_is_eliminated(tmp_path: Path) -> None:
+        # 3 / 0 has no value, so the fact is false for Q = 0 (``_undefined``).
+>       assert run(CANDIDATES, tmp_path) == [("PROVEN", [Fraction(1)])]
+E       AssertionError: assert [('UNKNOWN', [])] == [('PROVEN', [Fraction(1, 1)])]
+E         
+E         At index 0 diff: ('UNKNOWN', []) != ('PROVEN', [Fraction(1, 1)])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:103: AssertionError
+_____________ test_every_solved_value_satisfies_the_equation[head] _____________
+
+path = 'head'
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_every_solved_value_satisf0')
+
+    @pytest.mark.parametrize("path", ["head", "premise", "fact"])
+    def test_every_solved_value_satisfies_the_equation(path: str, tmp_path: Path) -> None:
+        failures = []
+        proven = 0
+        for shape, f in SHAPES:
+            for o in VALUES:
+                for r in VALUES:
+                    src = program(shape, path, o, r)
+                    ((verdict, vals),) = run(src, tmp_path)
+                    if verdict == "INCONSISTENT":
+                        # only when no x satisfies the equation (an over-approximation of
+                        # "no solution": none in the sample)
+                        if any(f(x, o) == r for x in SAMPLE):
+                            failures.append((shape, o, r, verdict, vals))
+                        continue
+                    if verdict != "PROVEN":
+                        continue
+                    proven += 1
+                    (v,) = vals
+                    others = [x for x in SAMPLE if x != v and f(x, o) == r]
+                    if f(v, o) != r or others:
+                        failures.append((shape, o, r, verdict, vals))
+>       assert failures == []
+E       AssertionError: assert [('X / O', Fr...(0, 1)]), ...] == []
+E         
+E         Left contains 28 more items, first extra item: ('X / O', Fraction(0, 1), Fraction(0, 1), 'PROVEN', [Fraction(0, 1)])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:200: AssertionError
+___________ test_every_solved_value_satisfies_the_equation[premise] ____________
+
+path = 'premise'
+tmp_path = PosixPath('/private/tmp/pytest-of-root/pytest-4/test_every_solved_value_satisf1')
+
+    @pytest.mark.parametrize("path", ["head", "premise", "fact"])
+    def test_every_solved_value_satisfies_the_equation(path: str, tmp_path: Path) -> None:
+        failures = []
+        proven = 0
+        for shape, f in SHAPES:
+            for o in VALUES:
+                for r in VALUES:
+                    src = program(shape, path, o, r)
+                    ((verdict, vals),) = run(src, tmp_path)
+                    if verdict == "INCONSISTENT":
+                        # only when no x satisfies the equation (an over-approximation of
+                        # "no solution": none in the sample)
+                        if any(f(x, o) == r for x in SAMPLE):
+                            failures.append((shape, o, r, verdict, vals))
+                        continue
+                    if verdict != "PROVEN":
+                        continue
+                    proven += 1
+                    (v,) = vals
+                    others = [x for x in SAMPLE if x != v and f(x, o) == r]
+                    if f(v, o) != r or others:
+                        failures.append((shape, o, r, verdict, vals))
+>       assert failures == []
+E       AssertionError: assert [('X / O', Fr...(0, 1)]), ...] == []
+E         
+E         Left contains 28 more items, first extra item: ('X / O', Fraction(0, 1), Fraction(0, 1), 'PROVEN', [Fraction(0, 1)])
+E         Use -v to get more diff
+
+tests/v1/test_t0_division.py:200: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/v1/test_t0_division.py::test_nonzero_divisor_still_solved
+PASSED tests/v1/test_t0_division.py::test_every_solved_value_satisfies_the_equation[fact]
+FAILED tests/v1/test_t0_division.py::test_zero_divisor_is_not_proven[ratio]
+FAILED tests/v1/test_t0_division.py::test_zero_divisor_is_not_proven[ratio_divisor]
+FAILED tests/v1/test_t0_division.py::test_zero_divisor_is_not_proven[premise_div]
+FAILED tests/v1/test_t0_division.py::test_candidate_with_zero_divisor_is_eliminated
+FAILED tests/v1/test_t0_division.py::test_every_solved_value_satisfies_the_equation[head]
+FAILED tests/v1/test_t0_division.py::test_every_solved_value_satisfies_the_equation[premise]
+6 failed, 2 passed in 1.50s

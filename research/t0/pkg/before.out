@@ -1,0 +1,2154 @@
+=== src/openverifiers/packages/agent/checklist.ov
+checklist.ov:44 [test an_empty_checklist_is_not_complete]  query PROVE requirements_complete(unchecked_plan)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+  expect REFUTED: ok
+checklist.ov:46 [test an_empty_checklist_is_not_complete]  query PROVE ready(unchecked_plan)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+  expect REFUTED: ok
+2/2 expectations met
+exit 0
+=== src/openverifiers/packages/agent/workflow.ov
+
+exit 0
+=== src/openverifiers/packages/chem/organic.ov
+organic.ov:223 [test ozonolysis_of_2_methylbut_1_ene]  query PROVE ozonolysis(2-methylbut-1-ene, butanone, methanal)
+  PROVEN  assumptions {}  proof: 4 steps  trust {kernel}
+  expect PROVEN: ok
+    #2 chem.organic.c5h10#3: structural_isomer_of(C5H10, 2-methylbut-1-ene)  (organic.ov:64)
+    #18 chem.organic.generated: molecule(2-methylbut-1-ene)  (organic.ov:85)
+    #28 chem.organic.ozonolysis_cleaves: ozonolysis(2-methylbut-1-ene, methanal, butanone)  (organic.ov:91)
+    #169 chem.organic.ozonolysis.unordered: ozonolysis(2-methylbut-1-ene, butanone, methanal)  (organic.ov:90)
+organic.ov:229 [test methanal_does_not_tautomerize]  query PROVE tautomerizes(methanal)
+  REFUTED  assumptions {}  proof: 8 steps  trust {kernel}
+  expect REFUTED: ok
+    #0 chem.organic.c5h10: structural_isomer_of(C5H10, pent-1-ene)  (organic.ov:64)
+    #16 chem.organic.generated: molecule(pent-1-ene)  (organic.ov:85)
+    #26 chem.organic.ozonolysis_cleaves: ozonolysis(pent-1-ene, methanal, butanal)  (organic.ov:91)
+    #31 chem.organic.ozonolysis_products: molecule(methanal)  (organic.ov:94)
+    #38 chem.organic.carbonyl_groups: group(h)  (organic.ov:95)
+    #49 chem.organic.hydrogen_has_no_alpha: no_alpha_h_group(h)  (organic.ov:108)
+    #50 chem.organic.no_alpha_h: not alpha_h(methanal)  (organic.ov:111)
+    #57 chem.organic.no_enol: not tautomerizes(methanal)  (organic.ov:115)
+organic.ov:235 [test butanone_gives_tertiary_alcohol]  query FIND ?d WHERE grignard_alcohol(butanone) = ?d
+  PROVEN  d = tertiary  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 chem.organic.c5h10#3: structural_isomer_of(C5H10, 2-methylbut-1-ene)  (organic.ov:64)
+    #18 chem.organic.generated: molecule(2-methylbut-1-ene)  (organic.ov:85)
+    #28 chem.organic.ozonolysis_cleaves: ozonolysis(2-methylbut-1-ene, methanal, butanone)  (organic.ov:91)
+    #35 chem.organic.ozonolysis_products#2: molecule(butanone)  (organic.ov:94)
+    #63 chem.organic.grignard_ketone: grignard_alcohol(butanone, tertiary)  (organic.ov:125)
+    #166 ov.query.t2.1: ov.query.t2.1(tertiary)  (organic.ov:235)
+organic.ov:243 [test markovnikov_hcl_on_pent_1_ene]  query FIND ?p WHERE major(add(pent-1-ene, HCl)) = ?p
+  PROVEN  p = 2-chloropentane  assumptions {no_shift}  trust {kernel}
+  expect PROVEN: ok
+    #0 chem.organic.c5h10: structural_isomer_of(C5H10, pent-1-ene)  (organic.ov:64)
+    #10 chem.organic.regiochemistry: markov(HCl, none)  (organic.ov:137)
+    #14 chem.organic.halogens: halogen(HCl, cl)  (organic.ov:139)
+    #16 t3.no_shift: no_rearrangement(pent-1-ene)  (organic.ov:241)
+    #17 chem.organic.generated: molecule(pent-1-ene)  (organic.ov:85)
+    #110 chem.organic.alkene_sides: side_known(side(h, h))  (organic.ov:161)
+    #112 chem.organic.alkene_sides#2: side_known(side(h, pr))  (organic.ov:161)
+    #117 chem.organic.two_h: side_h(side(h, h), 2)  (organic.ov:162)
+    #119 chem.organic.one_h: side_h(side(h, pr), 1)  (organic.ov:163)
+    #124 chem.organic.markov_second: x_site(add(pent-1-ene, HCl, none), second)  (organic.ov:170)
+    #146 chem.organic.major_second: major(add(pent-1-ene, HCl, none), 2-chloropentane)  (organic.ov:187)
+    #176 ov.query.t3.1: ov.query.t3.1(2-chloropentane)  (organic.ov:243)
+organic.ov:249 [test peroxide_effect_hbr_on_pent_1_ene]  query FIND ?p WHERE major(add(pent-1-ene, HBr, peroxide)) = ?p
+  PROVEN  p = 1-bromopentane  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 chem.organic.c5h10: structural_isomer_of(C5H10, pent-1-ene)  (organic.ov:64)
+    #13 chem.organic.regiochemistry#4: anti(HBr, peroxide)  (organic.ov:137)
+    #15 chem.organic.halogens#2: halogen(HBr, br)  (organic.ov:139)
+    #16 chem.organic.generated: molecule(pent-1-ene)  (organic.ov:85)
+    #109 chem.organic.alkene_sides: side_known(side(h, h))  (organic.ov:161)
+    #111 chem.organic.alkene_sides#2: side_known(side(h, pr))  (organic.ov:161)
+    #116 chem.organic.two_h: side_h(side(h, h), 2)  (organic.ov:162)
+    #118 chem.organic.one_h: side_h(side(h, pr), 1)  (organic.ov:163)
+    #123 chem.organic.anti_first: x_site(add(pent-1-ene, HBr, peroxide), first)  (organic.ov:173)
+    #135 chem.organic.major_first: major(add(pent-1-ene, HBr, peroxide), 1-bromopentane)  (organic.ov:183)
+    #166 ov.query.t4.1: ov.query.t4.1(1-bromopentane)  (organic.ov:249)
+organic.ov:255 [test pent_2_ene_has_no_single_major]  query PROVE has_single_major(add(pent-2-ene, HCl))
+  REFUTED  assumptions {}  proof: 9 steps  trust {kernel}
+  expect REFUTED: ok
+    #1 chem.organic.c5h10#2: structural_isomer_of(C5H10, pent-2-ene)  (organic.ov:64)
+    #10 chem.organic.regiochemistry: markov(HCl, none)  (organic.ov:137)
+    #17 chem.organic.generated: molecule(pent-2-ene)  (organic.ov:85)
+    #65 chem.organic.markov_regime: regime(HCl, none)  (organic.ov:140)
+    #110 chem.organic.alkene_sides: side_known(side(h, me))  (organic.ov:161)
+    #112 chem.organic.alkene_sides#2: side_known(side(h, et))  (organic.ov:161)
+    #117 chem.organic.one_h: side_h(side(h, me), 1)  (organic.ov:163)
+    #119 chem.organic.one_h: side_h(side(h, et), 1)  (organic.ov:163)
+    #131 chem.organic.tie: not has_single_major(add(pent-2-ene, HCl, none))  (organic.ov:180)
+organic.ov:261 [test butanone_cyanohydrin_is_racemic]  query PROVE optically_active(add(butanone, HCN))
+  REFUTED  assumptions {}  proof: 22 steps  trust {kernel}
+  expect REFUTED: ok
+    #0 chem.organic.c5h10: structural_isomer_of(C5H10, pent-1-ene)  (organic.ov:64)
+    #1 chem.organic.c5h10#2: structural_isomer_of(C5H10, pent-2-ene)  (organic.ov:64)
+    #2 chem.organic.c5h10#3: structural_isomer_of(C5H10, 2-methylbut-1-ene)  (organic.ov:64)
+    #16 chem.organic.generated: molecule(pent-1-ene)  (organic.ov:85)
+    #17 chem.organic.generated: molecule(pent-2-ene)  (organic.ov:85)
+    #18 chem.organic.generated: molecule(2-methylbut-1-ene)  (organic.ov:85)
+    #26 chem.organic.ozonolysis_cleaves: ozonolysis(pent-1-ene, methanal, butanal)  (organic.ov:91)
+    #27 chem.organic.ozonolysis_cleaves: ozonolysis(pent-2-ene, ethanal, propanal)  (organic.ov:91)
+    #28 chem.organic.ozonolysis_cleaves: ozonolysis(2-methylbut-1-ene, methanal, butanone)  (organic.ov:91)
+    #31 chem.organic.ozonolysis_products: molecule(methanal)  (organic.ov:94)
+    #34 chem.organic.ozonolysis_products#2: molecule(propanal)  (organic.ov:94)
+    #35 chem.organic.ozonolysis_products#2: molecule(butanone)  (organic.ov:94)
+    #38 chem.organic.carbonyl_groups: group(h)  (organic.ov:95)
+    #39 chem.organic.carbonyl_groups: group(me)  (organic.ov:95)
+    #41 chem.organic.carbonyl_groups#2: group(et)  (organic.ov:95)
+    #142 chem.organic.hcn_stereocentre: stereocentre(add(butanone, HCN, none))  (organic.ov:201)
+    #146 chem.organic.h_achiral: achiral_group(h)  (organic.ov:205)
+    #147 chem.organic.achiral_xy: achiral_group(me)  (organic.ov:206)
+    #148 chem.organic.achiral_xy: achiral_group(et)  (organic.ov:206)
+    #153 chem.organic.achiral_carbonyl: achiral(butanone)  (organic.ov:210)
+    #158 chem.organic.planar_attack: racemic(add(butanone, HCN, none))  (organic.ov:212)
+    #162 chem.organic.racemic_inactive: not optically_active(add(butanone, HCN, none))  (organic.ov:214)
+organic.ov:267 [test propanone_cyanohydrin_has_no_stereocentre]  query PROVE stereocentre(add(propanone, HCN))
+  REFUTED  assumptions {}  proof: 5 steps  trust {kernel}
+  expect REFUTED: ok
+    #4 chem.organic.c5h10#5: structural_isomer_of(C5H10, 2-methylbut-2-ene)  (organic.ov:64)
+    #20 chem.organic.generated: molecule(2-methylbut-2-ene)  (organic.ov:85)
+    #30 chem.organic.ozonolysis_cleaves: ozonolysis(2-methylbut-2-ene, ethanal, propanone)  (organic.ov:91)
+    #37 chem.organic.ozonolysis_products#2: molecule(propanone)  (organic.ov:94)
+    #145 chem.organic.hcn_no_stereocentre: not stereocentre(add(propanone, HCN, none))  (organic.ov:203)
+organic.ov:273 [test cycloalkanes_do_not_add_hcl]  query PROVE 2-chloropentane in add(cyclopentane, HCl)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+  expect REFUTED: ok
+organic.ov:279 [test both_regiochemistries_are_products]  query PROVE 3-chloropentane in add(pent-2-ene, HCl)
+  PROVEN  assumptions {}  proof: 6 steps  trust {kernel}
+  expect PROVEN: ok
+    #1 chem.organic.c5h10#2: structural_isomer_of(C5H10, pent-2-ene)  (organic.ov:64)
+    #10 chem.organic.regiochemistry: markov(HCl, none)  (organic.ov:137)
+    #14 chem.organic.halogens: halogen(HCl, cl)  (organic.ov:139)
+    #17 chem.organic.generated: molecule(pent-2-ene)  (organic.ov:85)
+    #65 chem.organic.markov_regime: regime(HCl, none)  (organic.ov:140)
+    #93 chem.organic.x_on_second: member(add(pent-2-ene, HCl, none), 3-chloropentane)  (organic.ov:145)
+10/10 expectations met
+exit 0
+=== src/openverifiers/packages/chemistry/gases.ov
+check class VanDerWaalsGas is consistent
+  PROVEN  trust {kernel}
+    side condition (division, multiplied through): G2_vm^2 != 0
+    solve [z3] invariants of VanDerWaalsGas: sat
+    re-check [checker] p = 1, vm = 1, temp = 1, R = 1, a = 1, b = 1/2: every invariant holds
+check theorem VanDerWaalsGas.excluded_volume
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not VanDerWaalsGas.excluded_volume (without the invariants): sat
+    side condition (division, multiplied through): G2_vm^2 != 0
+    solve [z3] invariants of VanDerWaalsGas and not VanDerWaalsGas.excluded_volume: unsat
+    re-solve [z3, fresh solver] invariants of VanDerWaalsGas and not VanDerWaalsGas.excluded_volume: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem VanDerWaalsGas.cubic_in_vm
+  PROVEN  trust {kernel}
+    solve [z3] not VanDerWaalsGas.cubic_in_vm (without the invariants): sat
+    side condition (division, multiplied through): G2_vm^2 != 0
+    solve [z3] invariants of VanDerWaalsGas and not VanDerWaalsGas.cubic_in_vm: unsat
+    re-solve [z3, fresh solver] invariants of VanDerWaalsGas and not VanDerWaalsGas.cubic_in_vm: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: @pos0, VanDerWaalsGas.van_der_waals
+check class VanDerWaalsCubic is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of VanDerWaalsCubic: sat
+    re-check [checker] p = 0, temp = 0, R = 0, a = 0, b = 0, V = 0, c3 = 0, c2 = 0, c1 = 0, c0 = 0: every invariant holds
+check theorem VanDerWaalsCubic.expansion
+  PROVEN  trust {kernel}
+    solve [z3] not VanDerWaalsCubic.expansion (without the invariants): sat
+    solve [z3] invariants of VanDerWaalsCubic and not VanDerWaalsCubic.expansion: unsat
+    re-solve [z3, fresh solver] invariants of VanDerWaalsCubic and not VanDerWaalsCubic.expansion: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: VanDerWaalsCubic.coefficients, VanDerWaalsCubic.coefficients#2, VanDerWaalsCubic.coefficients#3, VanDerWaalsCubic.coefficients#4
+exit 0
+=== src/openverifiers/packages/chemistry/kinetics.ov
+check class SecondOrderAR is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of SecondOrderAR: sat
+    re-check [checker] k = 1, a0 = 1, r0 = 1, x = 0, a = 1, r = 1, rate = 1: every invariant holds
+check class PseudoFirstOrder is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of PseudoFirstOrder: sat
+    re-check [checker] k = 1, a0 = 1, r0 = 1, x = 0, a = 1, r = 1, rate = 1, k1 = 1, approx_rate = 1: every invariant holds
+exit 0
+=== src/openverifiers/packages/chemistry/solid_state.ov
+check class CubicCell is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of CubicCell: sat
+    re-check [checker] z = 0, molar_mass = 1, avogadro = 1, edge = 1, density = 0: every invariant holds
+check class CcpCell is consistent
+  PROVEN  trust {kernel}
+    solve [z3] invariants of CcpCell: sat
+    re-check [checker] z = 4, molar_mass = 1/4, avogadro = 1, edge = 1, density = 1, corners = 8, faces = 6: every invariant holds
+check theorem CcpCell.four_per_cell
+  PROVEN  trust {kernel}
+    solve [z3] not CcpCell.four_per_cell (without the invariants): sat
+    solve [z3] invariants of CcpCell and not CcpCell.four_per_cell: unsat
+    re-solve [z3, fresh solver] invariants of CcpCell and not CcpCell.four_per_cell: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: CcpCell.fcc_sites, CcpCell.fcc_sites#2, CcpCell.shared_count
+exit 0
+=== src/openverifiers/packages/math/calculus.ov
+calculus.ov:57  query [test stationary_point] FIND ?t WHERE QuadraticExtremum{ a = 1, b = -6, c = 5, t = ?t }
+  PROVEN  ?t = 3  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of QuadraticExtremum: sat
+    re-check [checker] a = 1, b = -6, c = 5, t = 3: every invariant holds
+    block ?t = 3
+    solve [z3] invariants of QuadraticExtremum minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+calculus.ov:63  query [test stationary_point_unique] FIND ?t WHERE QuadraticExtremum{ a = 2, b = 8, c = 1, t = ?t }
+  PROVEN  ?t = -2  trust {kernel}  (more solutions exist)
+    solve [small-scope [-4, 4]] invariants of QuadraticExtremum: sat
+    re-check [checker] a = 2, b = 8, c = 1, t = -2: every invariant holds
+    block ?t = -2
+    solve [z3] invariants of QuadraticExtremum minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+calculus.ov:64  query [test stationary_point_unique] PROVE UNIQUE ?t
+  PROVEN  ?t = -2  trust {kernel}
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of QuadraticExtremum: sat
+    re-check [checker] a = 2, b = 8, c = 1, t = -2: every invariant holds
+    block ?t = -2
+    solve [z3] invariants of QuadraticExtremum minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum minus 1 found: unsat
+    uniqueness certificate [kernel: raw/certificate.py]: the invariants imply t = -2; multipliers QuadraticExtremum.leading; hypotheses used: QuadraticExtremum.leading, QuadraticExtremum.stationary, given:a, given:b
+calculus.ov:70  query [test no_stationary_point_without_leading] FIND ?t WHERE QuadraticExtremum{ a = 0, b = 2, c = 1, t = ?t }
+  UNKNOWN  (plugin_unknown)  fails: QuadraticExtremum.stationary
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of QuadraticExtremum: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+calculus.ov:76  query [test ftc_no_counterexample] COUNTEREXAMPLE Cubic.ftc_derivative_of_integral
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not Cubic.ftc_derivative_of_integral (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.ftc_derivative_of_integral (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+calculus.ov:82  query [test product_rule_no_counterexample] COUNTEREXAMPLE Cubic.product_rule
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not Cubic.product_rule (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.product_rule (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+calculus.ov:88  query [test vertex_no_counterexample] COUNTEREXAMPLE QuadraticExtremum.vertex
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not QuadraticExtremum.vertex (without the invariants): sat
+    solve [z3] invariants of QuadraticExtremum and not QuadraticExtremum.vertex: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum and not QuadraticExtremum.vertex: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticExtremum.stationary
+calculus.ov:94  query [test area_under_line] CHECK LinearArea{ m = 2, k = 1, t = 3 } IS LinearArea
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] m = 2, k = 1, t = 3: every invariant holds
+calculus.ov:100  query [test check_stationary] CHECK QuadraticExtremum{ a = 1, b = -4, c = 0, t = 2 } IS QuadraticExtremum
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] a = 1, b = -4, c = 0, t = 2: every invariant holds
+calculus.ov:106  query [test check_not_stationary] CHECK QuadraticExtremum{ a = 1, b = -4, c = 0, t = 1 } IS QuadraticExtremum
+  REFUTED  trust {kernel}  fails: QuadraticExtremum.stationary
+  expect: ok
+    re-check [checker] a = 1, b = -4, c = 0, t = 1: fails QuadraticExtremum.stationary
+calculus.ov:112  query [test count_stationary] COUNT ?t WHERE QuadraticExtremum{ a = 3, b = 6, c = 0, t = ?t }
+  UNKNOWN  (plugin_unknown)  ?t = -1  count = 1
+  expect: FAILED (got verdict UNKNOWN)
+    enumerate [z3, incremental] invariants of QuadraticExtremum: 1 model(s); then unsat
+    re-check [checker] a = 3, b = 6, c = 0, t = -1: every invariant holds
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Cubic is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Cubic: sat
+    re-check [checker] c0 = 0, c1 = 0, c2 = 0, c3 = 0, t = 0: every invariant holds
+check theorem Cubic.power_rule_2
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.power_rule_2 (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.power_rule_2 (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.power_rule_3
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.power_rule_3 (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.power_rule_3 (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.constant_rule
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.constant_rule (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.constant_rule (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.linearity
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.linearity (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.linearity (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.product_rule
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.product_rule (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.product_rule (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.ftc_derivative_of_integral
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.ftc_derivative_of_integral (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.ftc_derivative_of_integral (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.ftc_integral_of_derivative
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.ftc_integral_of_derivative (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.ftc_integral_of_derivative (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem Cubic.integral_power_2
+  PROVEN  trust {kernel}
+    solve [z3] not Cubic.integral_power_2 (without the invariants): unsat
+    re-solve [z3, fresh solver] not Cubic.integral_power_2 (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check class QuadraticExtremum is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of QuadraticExtremum: sat
+    re-check [checker] a = 1, b = 0, c = 0, t = 0: every invariant holds
+check theorem QuadraticExtremum.vertex
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticExtremum.vertex (without the invariants): sat
+    solve [z3] invariants of QuadraticExtremum and not QuadraticExtremum.vertex: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum and not QuadraticExtremum.vertex: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticExtremum.stationary
+check theorem QuadraticExtremum.vertex_value
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticExtremum.vertex_value (without the invariants): sat
+    solve [z3] invariants of QuadraticExtremum and not QuadraticExtremum.vertex_value: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticExtremum and not QuadraticExtremum.vertex_value: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticExtremum.stationary
+check class LinearArea is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of LinearArea: sat
+    re-check [checker] m = 0, k = 0, t = 0: every invariant holds
+check theorem LinearArea.trapezoid
+  PROVEN  trust {kernel}
+    solve [z3] not LinearArea.trapezoid (without the invariants): unsat
+    re-solve [z3, fresh solver] not LinearArea.trapezoid (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+8/10 expectations met
+exit 1
+=== src/openverifiers/packages/math/coordinate.ov
+coordinate.ov:27  query [test intersecting_lines_have_exact_coordinates] FIND ?x WHERE LineIntersection{ a = 2, b = 1, c = -5, d = 1, e = -1, f = -1, x = ?x, y = 1 }
+  PROVEN  ?x = 2  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of LineIntersection: sat
+    re-check [checker] a = 2, b = 1, c = -5, d = 1, e = -1, f = -1, x = 2, y = 1: every invariant holds
+    block ?x = 2
+    solve [z3] invariants of LineIntersection minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+coordinate.ov:34  query [test parallel_lines_do_not_claim_a_unique_intersection] FIND ?x WHERE LineIntersection{ a = 1, b = -1, c = 0, d = 2, e = -2, f = 3, x = ?x, y = 0 }
+  UNKNOWN  (plugin_unknown)  fails: LineIntersection.unique
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of LineIntersection: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+coordinate.ov:41  query [test line_intersection_cramer_identity_has_no_counterexample] COUNTEREXAMPLE LineIntersection.cramer_x
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not LineIntersection.cramer_x (without the invariants): sat
+    solve [z3] invariants of LineIntersection and not LineIntersection.cramer_x: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection and not LineIntersection.cramer_x: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LineIntersection.first_line, LineIntersection.second_line
+coordinate.ov:43  query [test line_intersection_cramer_identity_has_no_counterexample] COUNTEREXAMPLE LineIntersection.cramer_y
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not LineIntersection.cramer_y (without the invariants): sat
+    solve [z3] invariants of LineIntersection and not LineIntersection.cramer_y: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection and not LineIntersection.cramer_y: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LineIntersection.first_line, LineIntersection.second_line
+check class LineIntersection is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of LineIntersection: sat
+    re-check [checker] a = 0, b = 1, c = 0, d = 1, e = 0, f = 0, x = 0, y = 0: every invariant holds
+check theorem LineIntersection.cramer_x
+  PROVEN  trust {kernel}
+    solve [z3] not LineIntersection.cramer_x (without the invariants): sat
+    solve [z3] invariants of LineIntersection and not LineIntersection.cramer_x: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection and not LineIntersection.cramer_x: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LineIntersection.first_line, LineIntersection.second_line
+check theorem LineIntersection.cramer_y
+  PROVEN  trust {kernel}
+    solve [z3] not LineIntersection.cramer_y (without the invariants): sat
+    solve [z3] invariants of LineIntersection and not LineIntersection.cramer_y: unsat
+    re-solve [z3, fresh solver] invariants of LineIntersection and not LineIntersection.cramer_y: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LineIntersection.first_line, LineIntersection.second_line
+3/4 expectations met
+exit 1
+=== src/openverifiers/packages/math/core.ov
+core.ov:67  query [test quadratic_double_root] FIND ?x WHERE QuadraticRoot{ a = 1, b = -6, c = 9, x = ?x }
+  PROVEN  ?x = 3  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of QuadraticRoot: sat
+    re-check [checker] a = 1, b = -6, c = 9, x = 3: every invariant holds
+    block ?x = 3
+    solve [z3] invariants of QuadraticRoot minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+core.ov:73  query [test quadratic_no_real_root] FIND ?x WHERE QuadraticRoot{ a = 1, b = 0, c = 1, x = ?x }
+  UNKNOWN  (plugin_unknown)  fails: QuadraticRoot.root
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of QuadraticRoot: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+core.ov:79  query [test quadratic_count_roots] COUNT ?x WHERE QuadraticRoot{ a = 2, b = -3, c = 1, x = ?x }
+  UNKNOWN  (plugin_unknown)  ?x = 1/2  ?x = 1  count = 2
+  expect: FAILED (got verdict UNKNOWN)
+    enumerate [z3, incremental] invariants of QuadraticRoot: 2 model(s); then unsat
+    re-check [checker] a = 2, b = -3, c = 1, x = 1/2: every invariant holds
+    re-check [checker] a = 2, b = -3, c = 1, x = 1: every invariant holds
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+core.ov:85  query [test quadratic_double_root_unique] PROVE UNIQUE ?x WHERE QuadraticRoot{ a = 1, b = -4, c = 4, x = ?x }
+  UNKNOWN  (plugin_unknown)  ?x = 2
+  expect: FAILED (got verdict UNKNOWN)
+    solve [small-scope [-4, 4]] invariants of QuadraticRoot: sat
+    re-check [checker] a = 1, b = -4, c = 4, x = 2: every invariant holds
+    block ?x = 2
+    solve [z3] invariants of QuadraticRoot minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot minus 1 found: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+core.ov:91  query [test vieta_no_counterexample] COUNTEREXAMPLE QuadraticRoots.vieta_sum
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not QuadraticRoots.vieta_sum (without the invariants): sat
+    solve [z3] invariants of QuadraticRoots and not QuadraticRoots.vieta_sum: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoots and not QuadraticRoots.vieta_sum: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticRoots.distinct, QuadraticRoots.root1, QuadraticRoots.root2
+core.ov:97  query [test am_gm_no_counterexample] COUNTEREXAMPLE NonNegativePair.am_gm
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not NonNegativePair.am_gm (without the invariants): unsat
+    re-solve [z3, fresh solver] not NonNegativePair.am_gm (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+core.ov:103  query [test check_pair_nonnegative] CHECK RealPair{ a = 3, b = 4 } IS NonNegativePair
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] a = 3, b = 4: every invariant holds
+core.ov:109  query [test check_pair_negative] CHECK RealPair{ a = -1, b = 4 } IS NonNegativePair
+  REFUTED  trust {kernel}  fails: NonNegativePair.a_nonneg
+  expect: ok
+    re-check [checker] a = -1, b = 4: fails NonNegativePair.a_nonneg
+core.ov:115  query [test second_root_from_first] FIND ?y WHERE QuadraticRoots{ a = 1, b = -7, c = 10, x1 = 2, x2 = ?y }
+  PROVEN  ?y = 5  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of QuadraticRoots: sat
+    re-check [checker] a = 1, b = -7, c = 10, x1 = 2, x2 = 5: every invariant holds
+    block ?y = 5
+    solve [z3] invariants of QuadraticRoots minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoots minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+core.ov:121  query [test root_needs_leading_coefficient] FIND ?x WHERE QuadraticRoot{ a = 0, b = 2, c = -4, x = ?x }
+  UNKNOWN  (plugin_unknown)  fails: QuadraticRoot.leading
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of QuadraticRoot: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+check class QuadraticRoot is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of QuadraticRoot: sat
+    re-check [checker] a = 1, b = 0, c = 0, x = 0: every invariant holds
+check theorem QuadraticRoot.completed_square
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticRoot.completed_square (without the invariants): sat
+    solve [z3] invariants of QuadraticRoot and not QuadraticRoot.completed_square: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot and not QuadraticRoot.completed_square: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticRoot.root
+check theorem QuadraticRoot.real_root_discriminant
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticRoot.real_root_discriminant (without the invariants): sat
+    solve [z3] invariants of QuadraticRoot and not QuadraticRoot.real_root_discriminant: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoot and not QuadraticRoot.real_root_discriminant: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: lemma:QuadraticRoot.completed_square
+check class QuadraticRoots is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of QuadraticRoots: sat
+    re-check [checker] a = 1, b = 0, c = -1, x1 = 1, x2 = -1: every invariant holds
+check theorem QuadraticRoots.vieta_sum
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticRoots.vieta_sum (without the invariants): sat
+    solve [z3] invariants of QuadraticRoots and not QuadraticRoots.vieta_sum: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoots and not QuadraticRoots.vieta_sum: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticRoots.distinct, QuadraticRoots.root1, QuadraticRoots.root2
+check theorem QuadraticRoots.vieta_product
+  PROVEN  trust {kernel}
+    solve [z3] not QuadraticRoots.vieta_product (without the invariants): sat
+    solve [z3] invariants of QuadraticRoots and not QuadraticRoots.vieta_product: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoots and not QuadraticRoots.vieta_product: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: QuadraticRoots.root2, lemma:QuadraticRoots.vieta_sum
+check theorem QuadraticRoots.positive_discriminant
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not QuadraticRoots.positive_discriminant (without the invariants): sat
+    solve [z3] invariants of QuadraticRoots and not QuadraticRoots.positive_discriminant: unsat
+    re-solve [z3, fresh solver] invariants of QuadraticRoots and not QuadraticRoots.positive_discriminant: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class NonNegativePair is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of NonNegativePair: sat
+    re-check [checker] a = 0, b = 0: every invariant holds
+check theorem NonNegativePair.am_gm
+  PROVEN  trust {kernel}
+    solve [z3] not NonNegativePair.am_gm (without the invariants): unsat
+    re-solve [z3, fresh solver] not NonNegativePair.am_gm (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem NonNegativePair.am_gm_equality
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not NonNegativePair.am_gm_equality (without the invariants): unsat
+    re-solve [z3, fresh solver] not NonNegativePair.am_gm_equality (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class RealPair is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of RealPair: sat
+    re-check [checker] a = 0, b = 0: every invariant holds
+check theorem RealPair.square_nonneg
+  PROVEN  trust {kernel}
+    solve [z3] not RealPair.square_nonneg (without the invariants): unsat
+    re-solve [z3, fresh solver] not RealPair.square_nonneg (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+check theorem RealPair.two_squares
+  PROVEN  trust {kernel}
+    solve [z3] not RealPair.two_squares (without the invariants): unsat
+    re-solve [z3, fresh solver] not RealPair.two_squares (without the invariants): unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; an identity
+6/10 expectations met
+exit 1
+=== src/openverifiers/packages/math/geometry.ov
+geometry.ov:118  query [test square_fourth_vertex] FIND ?p: Point WHERE Square{ vertices = {(3,1), (1,3), (5,3), ?p} }
+  PROVEN  ?p = (3, 5)  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of Square: sat
+    re-check [checker] vertices = {(3, 1), (1, 3), (5, 3), (3, 5)}: every invariant holds
+    block ?p = (3, 5)
+    solve [z3] invariants of Square minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Square minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+geometry.ov:124  query [test square_unique] FIND ?p: Point WHERE Square{ vertices = {(3,1), (1,3), (5,3), ?p} }
+  PROVEN  ?p = (3, 5)  trust {kernel}  (more solutions exist)
+    solve [z3] invariants of Square: sat
+    re-check [checker] vertices = {(3, 1), (1, 3), (5, 3), (3, 5)}: every invariant holds
+    block ?p = (3, 5)
+    solve [z3] invariants of Square minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Square minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+geometry.ov:125  query [test square_unique] PROVE UNIQUE ?p
+  UNKNOWN  (plugin_unknown)  ?p = (3, 5)
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of Square: sat
+    re-check [checker] vertices = {(3, 1), (1, 3), (5, 3), (3, 5)}: every invariant holds
+    block ?p = (3, 5)
+    solve [z3] invariants of Square minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Square minus 1 found: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+geometry.ov:131  query [test rectangle_fourth_vertex] FIND ?p: Point WHERE Rectangle{ vertices = {(0,0), (4,0), (0,2), ?p} }
+  PROVEN  ?p = (4, 2)  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of Rectangle: sat
+    re-check [checker] vertices = {(0, 0), (4, 0), (0, 2), (4, 2)}: every invariant holds
+    block ?p = (4, 2)
+    solve [z3] invariants of Rectangle minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Rectangle minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+geometry.ov:139  query [test parallelogram_not_unique] PROVE UNIQUE ?p WHERE Parallelogram{ vertices = {(0,0), (2,0), (1,1), ?p} }
+  REFUTED  ?p = (-1, 1)  ?p = (3, 1)  trust {kernel}
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of Parallelogram: sat
+    re-check [checker] vertices = {(0, 0), (2, 0), (1, 1), (-1, 1)}: every invariant holds
+    block ?p = (-1, 1)
+    solve [small-scope [-4, 4]] invariants of Parallelogram minus 1 found: sat
+    re-check [checker] vertices = {(0, 0), (2, 0), (1, 1), (3, 1)}: every invariant holds
+    solve [small-scope [-4, 4]] for more solutions: sat
+geometry.ov:145  query [test parallelogram_count] COUNT ?p WHERE Parallelogram{ vertices = {(0,0), (2,0), (1,1), ?p} }
+  UNKNOWN  (plugin_unknown)  ?p = (-1, 1)  ?p = (3, 1)  ?p = (1, -1)  count = 3
+  expect: FAILED (got verdict UNKNOWN)
+    solve [small-scope [-4, 4]] invariants of Parallelogram: sat
+    re-check [checker] vertices = {(0, 0), (2, 0), (1, 1), (-1, 1)}: every invariant holds
+    block ?p = (-1, 1)
+    solve [small-scope [-4, 4]] invariants of Parallelogram minus 1 found: sat
+    re-check [checker] vertices = {(0, 0), (2, 0), (1, 1), (3, 1)}: every invariant holds
+    block ?p = (3, 1)
+    solve [small-scope [-4, 4]] invariants of Parallelogram minus 2 found: sat
+    re-check [checker] vertices = {(0, 0), (2, 0), (1, 1), (1, -1)}: every invariant holds
+    block ?p = (1, -1)
+    solve [z3] invariants of Parallelogram minus 3 found: unsat
+    re-solve [z3, fresh solver] invariants of Parallelogram minus 3 found: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+geometry.ov:152  query [test square_impossible] FIND ?p: Point WHERE Square{ vertices = {(0,0), (1,0), (2,0), ?p} }
+  UNKNOWN  (plugin_unknown)  fails: Rhombus.sides
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of Square: unsat
+    re-solve [z3, fresh solver] invariants of Square: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+geometry.ov:158  query [test check_square] CHECK Quadrilateral{ vertices = {(0,0), (1,0), (1,1), (0,1)} } IS Square
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+geometry.ov:164  query [test check_not_square] CHECK Quadrilateral{ vertices = {(0,0), (2,0), (2,1), (0,1)} } IS Square
+  REFUTED  trust {kernel}  fails: Rhombus.sides
+  expect: ok
+    re-check [checker] vertices = {(0, 0), (2, 0), (2, 1), (0, 1)}: fails Rhombus.sides
+geometry.ov:170  query [test check_rhombus] CHECK Quadrilateral{ vertices = {(0,0), (2,1), (4,0), (2,-1)} } IS Rhombus
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] vertices = {(0, 0), (2, 1), (4, 0), (2, -1)}: every invariant holds
+geometry.ov:177  query [test right_triangle_not_unique] PROVE UNIQUE ?y WHERE RightTriangle{ vertices = {(0,0), (3,0), Point{x = 3, y = ?y}} }
+  REFUTED  ?y = 1  ?y = -1  trust {kernel}
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of RightTriangle: sat
+    re-check [checker] vertices = {(0, 0), (3, 0), (3, 1)}: every invariant holds
+    block ?y = 1
+    solve [small-scope [-4, 4]] invariants of RightTriangle minus 1 found: sat
+    re-check [checker] vertices = {(0, 0), (3, 0), (3, -1)}: every invariant holds
+    solve [small-scope [-4, 4]] for more solutions: sat
+geometry.ov:183  query [test check_right_triangle] CHECK Triangle{ vertices = {(0,0), (3,0), (3,4)} } IS RightTriangle
+  PROVEN  trust {kernel}
+  expect: ok
+    re-check [checker] vertices = {(0, 0), (3, 0), (3, 4)}: every invariant holds
+geometry.ov:190  query [test point_on_circle] COUNT ?y WHERE OnCircle{ center = (0,0), radius = 5, p = Point{x = 3, y = ?y} }
+  UNKNOWN  (plugin_unknown)  ?y = -4  ?y = 4  count = 2
+  expect: FAILED (got verdict UNKNOWN)
+    enumerate [z3, incremental] invariants of OnCircle: 2 model(s); then unsat
+    re-check [checker] center = (0, 0), radius = 5, p = (3, -4): every invariant holds
+    re-check [checker] center = (0, 0), radius = 5, p = (3, 4): every invariant holds
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+geometry.ov:197  query [test no_pythagoras_counterexample] COUNTEREXAMPLE RightTriangle.pythagoras
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: RightTriangle.right
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not RightTriangle.pythagoras (without the invariants): unsat
+    re-solve [z3, fresh solver] not RightTriangle.pythagoras (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Triangle is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Triangle: sat
+    re-check [checker] vertices = {(0, 0), (0, 1), (1, 0)}: every invariant holds
+check class RightTriangle is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of RightTriangle: sat
+    re-check [checker] vertices = {(0, 0), (0, 1), (1, 0)}: every invariant holds
+check theorem RightTriangle.pythagoras
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: RightTriangle.right
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not RightTriangle.pythagoras (without the invariants): unsat
+    re-solve [z3, fresh solver] not RightTriangle.pythagoras (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Quadrilateral is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Quadrilateral: sat
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+check class Parallelogram is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Parallelogram: sat
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+check theorem Parallelogram.opposite_sides
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Parallelogram.bisect
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Parallelogram.opposite_sides (without the invariants): unsat
+    re-solve [z3, fresh solver] not Parallelogram.opposite_sides (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Rectangle is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Rectangle: sat
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+check theorem Rectangle.diagonals_equal
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Rectangle.right
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Rectangle.diagonals_equal (without the invariants): unsat
+    re-solve [z3, fresh solver] not Rectangle.diagonals_equal (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Rhombus is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Rhombus: sat
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+check theorem Rhombus.diagonals_perpendicular
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Rhombus.sides
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Rhombus.diagonals_perpendicular (without the invariants): unknown (budget)
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] invariants of Rhombus and not Rhombus.diagonals_perpendicular: unsat
+    re-solve [z3, fresh solver] invariants of Rhombus and not Rhombus.diagonals_perpendicular: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Square is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [small-scope [-4, 4]] invariants of Square: sat
+    re-check [checker] vertices = {(0, 0), (1, 0), (1, 1), (0, 1)}: every invariant holds
+check theorem Square.diagonals_equal
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Rectangle.right
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Square.diagonals_equal (without the invariants): unsat
+    re-solve [z3, fresh solver] not Square.diagonals_equal (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem Square.diagonals_perpendicular
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Rhombus.sides
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Square.diagonals_perpendicular (without the invariants): unknown (budget)
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] invariants of Square and not Square.diagonals_perpendicular: unsat
+    re-solve [z3, fresh solver] invariants of Square and not Square.diagonals_perpendicular: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem Square.diagonal_length
+  UNPROVEN  (plugin_unknown)
+    symmetry: the counterexample's ordering of vertices is fixed (its elements are interchangeable unknowns)
+    implied by the counterexample's conditions, so left out: Rectangle.right, Rhombus.sides
+    symmetry: every constraint is invariant under shifting G2_vertices_x, G5_vertices_x, G8_vertices_x, G11_vertices_x together, so G2_vertices_x = 0
+    symmetry: every constraint is invariant under shifting G3_vertices_y, G6_vertices_y, G9_vertices_y, G12_vertices_y together, so G3_vertices_y = 0
+    solve [z3] not Square.diagonal_length (without the invariants): unsat
+    re-solve [z3, fresh solver] not Square.diagonal_length (without the invariants): unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Circle is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Circle: sat
+    re-check [checker] center = (0, 0), radius = 1: every invariant holds
+check class OnCircle is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_center_x, G6_p_x together, so G2_center_x = 0
+    symmetry: every constraint is invariant under shifting G3_center_y, G7_p_y together, so G3_center_y = 0
+    solve [small-scope [-4, 4]] invariants of OnCircle: sat
+    re-check [checker] center = (0, 0), radius = 1, p = (0, 1): every invariant holds
+check class Section is consistent
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_A_x, G5_B_x, G8_P_x together, so G2_A_x = 0
+    symmetry: every constraint is invariant under shifting G3_A_y, G6_B_y, G9_P_y together, so G3_A_y = 0
+    solve [small-scope [-4, 4]] invariants of Section: sat
+    re-check [checker] A = (0, 0), B = (0, 0), P = (0, 0), m = 1, n = 1: every invariant holds
+check theorem Section.ratio
+  UNPROVEN  (plugin_unknown)
+    symmetry: every constraint is invariant under shifting G2_A_x, G5_B_x, G8_P_x together, so G2_A_x = 0
+    symmetry: every constraint is invariant under shifting G3_A_y, G6_B_y, G9_P_y together, so G3_A_y = 0
+    solve [z3] not Section.ratio (without the invariants): sat
+    symmetry: every constraint is invariant under shifting G2_A_x, G5_B_x, G8_P_x together, so G2_A_x = 0
+    symmetry: every constraint is invariant under shifting G3_A_y, G6_B_y, G9_P_y together, so G3_A_y = 0
+    solve [z3] invariants of Section and not Section.ratio: unsat
+    re-solve [z3, fresh solver] invariants of Section and not Section.ratio: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+8/13 expectations met
+exit 1
+=== src/openverifiers/packages/math/linear.ov
+linear.ov:28  query [test linear_system_solution] FIND ?x WHERE LinearSystem2{ a = 2, b = 1, c = 1, d = -1, u = 5, v = 1, x = ?x, y = 1 }
+  PROVEN  ?x = 2  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of LinearSystem2: sat
+    re-check [checker] a = 2, b = 1, c = 1, d = -1, u = 5, v = 1, x = 2, y = 1: every invariant holds
+    block ?x = 2
+    solve [z3] invariants of LinearSystem2 minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2 minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+linear.ov:35  query [test singular_linear_system_rejected] FIND ?x WHERE LinearSystem2{ a = 1, b = 2, c = 2, d = 4, u = 3, v = 6, x = ?x, y = 1 }
+  UNKNOWN  (plugin_unknown)  fails: LinearSystem2.unique
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of LinearSystem2: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+linear.ov:42  query [test linear_system_cramer_no_counterexample] COUNTEREXAMPLE LinearSystem2.cramer_x
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not LinearSystem2.cramer_x (without the invariants): sat
+    solve [z3] invariants of LinearSystem2 and not LinearSystem2.cramer_x: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2 and not LinearSystem2.cramer_x: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LinearSystem2.first_equation, LinearSystem2.second_equation
+linear.ov:44  query [test linear_system_cramer_no_counterexample] COUNTEREXAMPLE LinearSystem2.cramer_y
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not LinearSystem2.cramer_y (without the invariants): sat
+    solve [z3] invariants of LinearSystem2 and not LinearSystem2.cramer_y: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2 and not LinearSystem2.cramer_y: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LinearSystem2.first_equation, LinearSystem2.second_equation
+check class LinearSystem2 is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of LinearSystem2: sat
+    re-check [checker] a = 0, b = 1, c = 1, d = 0, u = 0, v = 0, x = 0, y = 0: every invariant holds
+check theorem LinearSystem2.cramer_x
+  PROVEN  trust {kernel}
+    solve [z3] not LinearSystem2.cramer_x (without the invariants): sat
+    solve [z3] invariants of LinearSystem2 and not LinearSystem2.cramer_x: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2 and not LinearSystem2.cramer_x: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LinearSystem2.first_equation, LinearSystem2.second_equation
+check theorem LinearSystem2.cramer_y
+  PROVEN  trust {kernel}
+    solve [z3] not LinearSystem2.cramer_y (without the invariants): sat
+    solve [z3] invariants of LinearSystem2 and not LinearSystem2.cramer_y: unsat
+    re-solve [z3, fresh solver] invariants of LinearSystem2 and not LinearSystem2.cramer_y: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: LinearSystem2.first_equation, LinearSystem2.second_equation
+3/4 expectations met
+exit 1
+=== src/openverifiers/packages/math/matrices.ov
+matrices.ov:39  query [test determinant_of_matrix] FIND ?det WHERE Matrix2{ a = 2, b = 1, c = 1, d = -1, determinant = ?det }
+  PROVEN  ?det = -3  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of Matrix2: sat
+    re-check [checker] a = 2, b = 1, c = 1, d = -1, determinant = -3: every invariant holds
+    block ?det = -3
+    solve [z3] invariants of Matrix2 minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Matrix2 minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+matrices.ov:45  query [test inverse_adjugate_no_counterexample] COUNTEREXAMPLE InvertibleMatrix2.adjugate_a
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not InvertibleMatrix2.adjugate_a (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_a: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_a: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse, InvertibleMatrix2.right_inverse#3, Matrix2.determinant_definition
+matrices.ov:47  query [test inverse_adjugate_no_counterexample] COUNTEREXAMPLE InvertibleMatrix2.adjugate_b
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not InvertibleMatrix2.adjugate_b (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_b: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_b: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse#2, InvertibleMatrix2.right_inverse#4, Matrix2.determinant_definition
+matrices.ov:49  query [test inverse_adjugate_no_counterexample] COUNTEREXAMPLE InvertibleMatrix2.adjugate_c
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not InvertibleMatrix2.adjugate_c (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_c: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_c: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse, InvertibleMatrix2.right_inverse#3, Matrix2.determinant_definition
+matrices.ov:51  query [test inverse_adjugate_no_counterexample] COUNTEREXAMPLE InvertibleMatrix2.adjugate_d
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not InvertibleMatrix2.adjugate_d (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_d: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_d: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse#2, InvertibleMatrix2.right_inverse#4, Matrix2.determinant_definition
+matrices.ov:53  query [test inverse_adjugate_no_counterexample] COUNTEREXAMPLE InvertibleMatrix2.nonsingular
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] not InvertibleMatrix2.nonsingular (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.nonsingular: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.nonsingular: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class Matrix2 is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Matrix2: sat
+    re-check [checker] a = 0, b = 0, c = 0, d = 0, determinant = 0: every invariant holds
+check class InvertibleMatrix2 is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of InvertibleMatrix2: sat
+    re-check [checker] a = 0, b = 1, c = 1, d = 0, determinant = -1, inverse_a = 0, inverse_b = 1, inverse_c = 1, inverse_d = 0: every invariant holds
+check theorem InvertibleMatrix2.nonsingular
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not InvertibleMatrix2.nonsingular (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.nonsingular: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.nonsingular: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem InvertibleMatrix2.adjugate_a
+  PROVEN  trust {kernel}
+    solve [z3] not InvertibleMatrix2.adjugate_a (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_a: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_a: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse, InvertibleMatrix2.right_inverse#3, Matrix2.determinant_definition
+check theorem InvertibleMatrix2.adjugate_b
+  PROVEN  trust {kernel}
+    solve [z3] not InvertibleMatrix2.adjugate_b (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_b: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_b: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse#2, InvertibleMatrix2.right_inverse#4, Matrix2.determinant_definition
+check theorem InvertibleMatrix2.adjugate_c
+  PROVEN  trust {kernel}
+    solve [z3] not InvertibleMatrix2.adjugate_c (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_c: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_c: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse, InvertibleMatrix2.right_inverse#3, Matrix2.determinant_definition
+check theorem InvertibleMatrix2.adjugate_d
+  PROVEN  trust {kernel}
+    solve [z3] not InvertibleMatrix2.adjugate_d (without the invariants): sat
+    solve [z3] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_d: unsat
+    re-solve [z3, fresh solver] invariants of InvertibleMatrix2 and not InvertibleMatrix2.adjugate_d: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: InvertibleMatrix2.right_inverse#2, InvertibleMatrix2.right_inverse#4, Matrix2.determinant_definition
+5/6 expectations met
+exit 1
+=== src/openverifiers/packages/math/progressions.ov
+progressions.ov:26  query [test arithmetic_progression_term_is_exact] FIND ?term WHERE ArithmeticProgressionTerm{ first = 3, difference = 4, index = 5, term = ?term }
+  PROVEN  ?term = 19  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ArithmeticProgressionTerm: sat
+    re-check [checker] first = 3, difference = 4, index = 5, term = 19: every invariant holds
+    block ?term = 19
+    solve [z3] invariants of ArithmeticProgressionTerm minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionTerm minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+progressions.ov:33  query [test arithmetic_progression_sum_is_exact] FIND ?sum WHERE ArithmeticProgressionSum{ first = 3, difference = 4, index = 5, term = 19, sum = ?sum }
+  PROVEN  ?sum = 55  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ArithmeticProgressionSum: sat
+    re-check [checker] first = 3, difference = 4, index = 5, term = 19, sum = 55: every invariant holds
+    block ?sum = 55
+    solve [z3] invariants of ArithmeticProgressionSum minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionSum minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+progressions.ov:40  query [test arithmetic_progression_rejects_nonpositive_index] FIND ?term WHERE ArithmeticProgressionTerm{ first = 3, difference = 4, index = 0, term = ?term }
+  UNKNOWN  (plugin_unknown)  fails: ArithmeticProgressionTerm.positive_index
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of ArithmeticProgressionTerm: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionTerm: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+progressions.ov:47  query [test arithmetic_progression_sum_identity_has_no_counterexample] COUNTEREXAMPLE ArithmeticProgressionSum.sum_from_first_and_last
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not ArithmeticProgressionSum.sum_from_first_and_last (without the invariants): sat
+    solve [z3] invariants of ArithmeticProgressionSum and not ArithmeticProgressionSum.sum_from_first_and_last: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionSum and not ArithmeticProgressionSum.sum_from_first_and_last: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ArithmeticProgressionSum.sum_definition, ArithmeticProgressionTerm.term_definition
+progressions.ov:54  query [test arithmetic_progression_rejects_a_value_that_is_not_a_term] FIND ?index WHERE ArithmeticProgressionTerm{ first = 3, difference = 4, index = ?index, term = 20 }
+  UNKNOWN  (plugin_unknown)  fails: Integer.whole@ArithmeticProgressionTerm.index, ArithmeticProgressionTerm.term_definition
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of ArithmeticProgressionTerm: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionTerm: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+check class ArithmeticProgressionTerm is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of ArithmeticProgressionTerm: sat
+    re-check [checker] first = 0, difference = 0, index = 1, term = 0: every invariant holds
+check class ArithmeticProgressionSum is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of ArithmeticProgressionSum: sat
+    re-check [checker] first = 0, difference = 0, index = 1, term = 0, sum = 0: every invariant holds
+check theorem ArithmeticProgressionSum.sum_from_first_and_last
+  PROVEN  trust {kernel}
+    solve [z3] not ArithmeticProgressionSum.sum_from_first_and_last (without the invariants): sat
+    solve [z3] invariants of ArithmeticProgressionSum and not ArithmeticProgressionSum.sum_from_first_and_last: unsat
+    re-solve [z3, fresh solver] invariants of ArithmeticProgressionSum and not ArithmeticProgressionSum.sum_from_first_and_last: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ArithmeticProgressionSum.sum_definition, ArithmeticProgressionTerm.term_definition
+3/5 expectations met
+exit 1
+=== src/openverifiers/packages/math/vector_products.ov
+check class Cross is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Cross: sat
+    re-check [checker] ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, cx = 0, cy = 0, cz = 0: every invariant holds
+check theorem Cross.orthogonal_to_a
+  PROVEN  trust {kernel}
+    solve [z3] not Cross.orthogonal_to_a (without the invariants): sat
+    solve [z3] invariants of Cross and not Cross.orthogonal_to_a: unsat
+    re-solve [z3, fresh solver] invariants of Cross and not Cross.orthogonal_to_a: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: Cross.components, Cross.components#2, Cross.components#3
+check theorem Cross.orthogonal_to_b
+  PROVEN  trust {kernel}
+    solve [z3] not Cross.orthogonal_to_b (without the invariants): sat
+    solve [z3] invariants of Cross and not Cross.orthogonal_to_b: unsat
+    re-solve [z3, fresh solver] invariants of Cross and not Cross.orthogonal_to_b: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: Cross.components, Cross.components#2, Cross.components#3
+exit 0
+=== src/openverifiers/packages/math/vectors.ov
+check class Triple is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Triple: sat
+    re-check [checker] ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0, wx = 0, wy = 0, wz = 0, triple = 0: every invariant holds
+check theorem Triple.cyclic
+  PROVEN  trust {kernel}
+    solve [z3] not Triple.cyclic (without the invariants): sat
+    solve [z3] invariants of Triple and not Triple.cyclic: unsat
+    re-solve [z3, fresh solver] invariants of Triple and not Triple.cyclic: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: Triple.scalar_triple
+check class CoplanarTriple is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of CoplanarTriple: sat
+    re-check [checker] ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0, wx = 0, wy = 0, wz = 0, triple = 0: every invariant holds
+exit 0
+=== src/openverifiers/packages/physics/electromagnetism.ov
+check class SpinningChargedShell is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of SpinningChargedShell: sat
+    re-check [checker] charge = 0, R = 1, omega = 1, moment = 0, s = 2: every invariant holds
+check theorem SpinningChargedShell.shell_moment
+  PROVEN  trust {kernel}
+    solve [z3] not SpinningChargedShell.shell_moment (without the invariants): sat
+    solve [z3] invariants of SpinningChargedShell and not SpinningChargedShell.shell_moment: unsat
+    re-solve [z3, fresh solver] invariants of SpinningChargedShell and not SpinningChargedShell.shell_moment: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SpinningChargedShell.full_height, SpinningChargedShell.positive, SpinningChargedShell.positive#2, SpinningChargedShell.sum_of_rings
+check class SpinningSolidSphere is consistent
+  PROVEN  trust {kernel}
+    solve [z3] invariants of SpinningSolidSphere: sat
+    re-check [checker] mass = 221069929750889/52776558133248, rho = 1, R = 1, omega = 1, spin = 221069929750889/131941395333120, r = 1: fails SpinningSolidSphere.sum_of_shells_mass, SpinningSolidSphere.sum_of_shells_spin
+    lift the model into Q(pi) [untrusted search]
+    re-check [checker] mass = (4π)/(3), rho = 1, R = 1, omega = 1, spin = (8π)/(15), r = 1: every invariant holds
+check theorem SpinningSolidSphere.mass_positive
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not SpinningSolidSphere.mass_positive (without the invariants): sat
+    solve [z3] invariants of SpinningSolidSphere and not SpinningSolidSphere.mass_positive: unsat
+    re-solve [z3, fresh solver] invariants of SpinningSolidSphere and not SpinningSolidSphere.mass_positive: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem SpinningSolidSphere.sphere_spin
+  PROVEN  trust {kernel}
+    solve [z3] not SpinningSolidSphere.sphere_spin (without the invariants): sat
+    solve [z3] invariants of SpinningSolidSphere and not SpinningSolidSphere.sphere_spin: unsat
+    re-solve [z3, fresh solver] invariants of SpinningSolidSphere and not SpinningSolidSphere.sphere_spin: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SpinningSolidSphere.outer_radius, SpinningSolidSphere.sum_of_shells_mass, SpinningSolidSphere.sum_of_shells_spin
+exit 0
+=== src/openverifiers/packages/physics/fixed_collisions.ov
+fixed_collisions.ov:46 [test fixed_frame_internal_impulse_conserves_total_momentum]  query FIND ?initial WHERE pair_momentum(left, right, lab, 0 s, ?initial)
+  PROVEN  initial = 12 kg*m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #4 recoil.L40: mass(left, 2 kg)  (fixed_collisions.ov:40)
+    #5 recoil.L41: mass(right, 3 kg)  (fixed_collisions.ov:41)
+    #6 recoil.L42: velocity(left, lab, 0 s, 0 m/s)  (fixed_collisions.ov:42)
+    #7 recoil.L43: velocity(right, lab, 0 s, 4 m/s)  (fixed_collisions.ov:43)
+    #11 physics.fixed_momentum.momentum_from_velocity: momentum(left, lab, 0 s, 0 kg*m/s)  (fixed_momentum.ov:15)
+    #12 physics.fixed_momentum.momentum_from_velocity: momentum(right, lab, 0 s, 12 kg*m/s)  (fixed_momentum.ov:15)
+    #15 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 0 s, 12 kg*m/s)  (fixed_collisions.ov:31)
+    #21 ov.query.recoil.1: ov.query.recoil.1(12 kg*m/s)  (fixed_collisions.ov:46)
+fixed_collisions.ov:48 [test fixed_frame_internal_impulse_conserves_total_momentum]  query FIND ?final WHERE pair_momentum(left, right, lab, 2 s, ?final)
+  PROVEN  final = 12 kg*m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #4 recoil.L40: mass(left, 2 kg)  (fixed_collisions.ov:40)
+    #5 recoil.L41: mass(right, 3 kg)  (fixed_collisions.ov:41)
+    #6 recoil.L42: velocity(left, lab, 0 s, 0 m/s)  (fixed_collisions.ov:42)
+    #7 recoil.L43: velocity(right, lab, 0 s, 4 m/s)  (fixed_collisions.ov:43)
+    #8 recoil.L44: internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)  (fixed_collisions.ov:44)
+    #9 physics.fixed_collisions.action_reaction_impulse_left: net_impulse(left, lab, 0 s, 2 s, 12 kg*m/s)  (fixed_collisions.ov:21)
+    #10 physics.fixed_collisions.action_reaction_impulse_right: net_impulse(right, lab, 0 s, 2 s, -12 kg*m/s)  (fixed_collisions.ov:26)
+    #11 physics.fixed_momentum.momentum_from_velocity: momentum(left, lab, 0 s, 0 kg*m/s)  (fixed_momentum.ov:15)
+    #12 physics.fixed_momentum.momentum_from_velocity: momentum(right, lab, 0 s, 12 kg*m/s)  (fixed_momentum.ov:15)
+    #13 physics.fixed_momentum.impulse_momentum: momentum(left, lab, 2 s, 12 kg*m/s)  (fixed_momentum.ov:37)
+    #14 physics.fixed_momentum.impulse_momentum: momentum(right, lab, 2 s, 0 kg*m/s)  (fixed_momentum.ov:37)
+    #16 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 2 s, 12 kg*m/s)  (fixed_collisions.ov:31)
+    #22 ov.query.recoil.2: ov.query.recoil.2(12 kg*m/s)  (fixed_collisions.ov:48)
+fixed_collisions.ov:50 [test fixed_frame_internal_impulse_conserves_total_momentum]  query FIND ?v WHERE velocity(right, lab, 2 s, ?v)
+  PROVEN  v = 0 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #5 recoil.L41: mass(right, 3 kg)  (fixed_collisions.ov:41)
+    #7 recoil.L43: velocity(right, lab, 0 s, 4 m/s)  (fixed_collisions.ov:43)
+    #8 recoil.L44: internal_impulse_pair(left, right, lab, 0 s, 2 s, 12 kg*m/s)  (fixed_collisions.ov:44)
+    #10 physics.fixed_collisions.action_reaction_impulse_right: net_impulse(right, lab, 0 s, 2 s, -12 kg*m/s)  (fixed_collisions.ov:26)
+    #12 physics.fixed_momentum.momentum_from_velocity: momentum(right, lab, 0 s, 12 kg*m/s)  (fixed_momentum.ov:15)
+    #14 physics.fixed_momentum.impulse_momentum: momentum(right, lab, 2 s, 0 kg*m/s)  (fixed_momentum.ov:37)
+    #20 physics.fixed_momentum.velocity_from_momentum: velocity(right, lab, 2 s, 0 m/s)  (fixed_momentum.ov:20)
+    #23 ov.query.recoil.3: ov.query.recoil.3(0 m/s)  (fixed_collisions.ov:50)
+fixed_collisions.ov:64 [test pair_momentum_does_not_mix_frames]  query PROVE pair_momentum(left, right, lab, 2 s, 12 kg*m/s)
+  UNKNOWN (missing_facts)  missing: velocity(right, lab, 2 s, Var(name='V_v')); momentum(right, lab, Var(name='V_start'), Var(name='V_p')); frame_velocity(train, lab, Var(name='V_start'), Var(name='V_v'))
+  expect UNKNOWN: ok
+fixed_collisions.ov:77 [test a_body_is_not_its_own_pair]  query PROVE net_impulse(cart, lab, 0 s, 2 s, 4 kg*m/s)
+  UNKNOWN (missing_facts)  missing: constant_net_force(cart, lab, 0 s, 2 s, Var(name='V_force'))
+  expect UNKNOWN: ok
+fixed_collisions.ov:92 [test an_external_force_contradicts_the_isolation]  query FIND ?v WHERE velocity(left, lab, 2 s, ?v)
+  INCONSISTENT  conflict: pushed_pair.L89, pushed_pair.L90  trust {kernel}
+  expect INCONSISTENT: ok
+6/6 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_energy.ov
+fixed_energy.ov:48 [test fixed_frame_work_energy]  query FIND ?initial WHERE kinetic_energy(cart, lab, 0 s, ?initial)
+  PROVEN  initial = 9 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.cart.PointObject: ov.isa(cart, PointObject)  (fixed_energy.ov:40)
+    #2 cart_work.L42: mass(cart, 2 kg)  (fixed_energy.ov:42)
+    #3 cart_work.L43: velocity(cart, lab, 0 s, 3 m/s)  (fixed_energy.ov:43)
+    #11 physics.fixed_energy.kinetic_energy_of_a_particle: kinetic_energy(cart, lab, 0 s, 9 J)  (fixed_energy.ov:22)
+    #16 ov.query.cart_work.1: ov.query.cart_work.1(9 J)  (fixed_energy.ov:48)
+fixed_energy.ov:50 [test fixed_frame_work_energy]  query FIND ?work WHERE net_work(cart, lab, 0 s, 5 s, ?work)
+  PROVEN  work = 160 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.cart.PointObject: ov.isa(cart, PointObject)  (fixed_energy.ov:40)
+    #4 cart_work.L44: position(cart, lab, 0 s, 1 m)  (fixed_energy.ov:44)
+    #5 cart_work.L45: position(cart, lab, 5 s, 41 m)  (fixed_energy.ov:45)
+    #6 cart_work.L46: constant_net_force(cart, lab, 0 s, 5 s, 4 N)  (fixed_energy.ov:46)
+    #12 physics.fixed_energy.work_of_a_constant_net_force: net_work(cart, lab, 0 s, 5 s, 160 J)  (fixed_energy.ov:32)
+    #17 ov.query.cart_work.2: ov.query.cart_work.2(160 J)  (fixed_energy.ov:50)
+fixed_energy.ov:52 [test fixed_frame_work_energy]  query FIND ?final WHERE kinetic_energy(cart, lab, 5 s, ?final)
+  PROVEN  final = 169 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.cart.PointObject: ov.isa(cart, PointObject)  (fixed_energy.ov:40)
+    #2 cart_work.L42: mass(cart, 2 kg)  (fixed_energy.ov:42)
+    #3 cart_work.L43: velocity(cart, lab, 0 s, 3 m/s)  (fixed_energy.ov:43)
+    #6 cart_work.L46: constant_net_force(cart, lab, 0 s, 5 s, 4 N)  (fixed_energy.ov:46)
+    #8 physics.fixed_mechanics.newton_second_law_over_an_interval: constant_acceleration(cart, lab, 0 s, 5 s, 2 m/s^2)  (fixed_mechanics.ov:26)
+    #15 physics.frames.velocity_after_constant_acceleration: velocity(cart, lab, 5 s, 13 m/s)  (frames.ov:87)
+    #18 physics.fixed_energy.kinetic_energy_of_a_particle: kinetic_energy(cart, lab, 5 s, 169 J)  (fixed_energy.ov:22)
+    #19 ov.query.cart_work.3: ov.query.cart_work.3(169 J)  (fixed_energy.ov:52)
+fixed_energy.ov:66 [test work_energy_does_not_cross_reference_frames]  query PROVE kinetic_energy(cart, lab, 5 s, 169 J)
+  UNKNOWN (missing_facts)  missing: velocity(cart, lab, 5 s, Var(name='V_v')); momentum(cart, lab, Var(name='V_start'), Var(name='V_p')); frame_velocity(train, lab, Var(name='V_start'), Var(name='V_v'))
+  expect UNKNOWN: ok
+fixed_energy.ov:80 [test work_energy_requires_the_exact_interval]  query PROVE net_work(cart, lab, 0 s, 5 s, 16 J)
+  UNKNOWN (open_world)
+  expect UNKNOWN: ok
+fixed_energy.ov:97 [test inconsistent_work_and_velocity_block]  query FIND ?final WHERE kinetic_energy(cart, lab, 5 s, ?final)
+  INCONSISTENT  conflict: inconsistent_work_energy.L91, inconsistent_work_energy.L92, inconsistent_work_energy.L93, inconsistent_work_energy.L94, inconsistent_work_energy.L95  trust {kernel}
+  expect INCONSISTENT: ok
+fixed_energy.ov:110 [test rigid_body_energy_needs_a_rotation_model]  query PROVE kinetic_energy(drum, lab, 0 s, 9 J)
+  UNKNOWN (missing_facts)  missing: ov.isa(drum, PointObject); nonrotating(drum, lab, 0 s)
+  expect UNKNOWN: ok
+fixed_energy.ov:122 [test nonrotating_rigid_body_energy]  query FIND ?e WHERE kinetic_energy(crate, lab, 0 s, ?e)
+  PROVEN  e = 9 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.crate.RigidBody: ov.isa(crate, RigidBody)  (fixed_energy.ov:116)
+    #2 sliding_crate.L118: mass(crate, 2 kg)  (fixed_energy.ov:118)
+    #3 sliding_crate.L119: velocity(crate, lab, 0 s, 3 m/s)  (fixed_energy.ov:119)
+    #4 sliding_crate.L120: nonrotating(crate, lab, 0 s)  (fixed_energy.ov:120)
+    #5 physics.fixed_energy.kinetic_energy_of_a_nonrotating_rigid_body: kinetic_energy(crate, lab, 0 s, 9 J)  (fixed_energy.ov:27)
+    #7 ov.query.sliding_crate.1: ov.query.sliding_crate.1(9 J)  (fixed_energy.ov:122)
+8/8 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_gravity.ov
+fixed_gravity.ov:29 [test uniform_gravity_derives_fixed_frame_motion]  query FIND ?distance WHERE position(stone, ground, 1.5 s, ?distance)
+  PROVEN  distance = 11.025 m  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 falling_stone.L25: position(stone, ground, 0 s, 0 m)  (fixed_gravity.ov:25)
+    #3 falling_stone.L26: velocity(stone, ground, 0 s, 0 m/s)  (fixed_gravity.ov:26)
+    #4 falling_stone.L27: uniform_gravity(stone, ground, 0 s, 1.5 s, 9.8 m/s^2)  (fixed_gravity.ov:27)
+    #5 physics.fixed_gravity.free_fall_is_constant_acceleration: constant_acceleration(stone, ground, 0 s, 1.5 s, 9.8 m/s^2)  (fixed_gravity.ov:16)
+    #8 physics.frames.position_after_constant_acceleration: position(stone, ground, 1.5 s, 11.025 m)  (frames.ov:94)
+    #9 ov.query.falling_stone.1: ov.query.falling_stone.1(11.025 m)  (fixed_gravity.ov:29)
+fixed_gravity.ov:40 [test uniform_gravity_derives_force_with_positive_mass]  query FIND ?force WHERE net_force(stone, ground, 0 s, ?force)
+  PROVEN  force = -19.6 N  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 gravity_force.L37: mass(stone, 2 kg)  (fixed_gravity.ov:37)
+    #3 gravity_force.L38: uniform_gravity(stone, ground, 0 s, 1 s, -9.8 m/s^2)  (fixed_gravity.ov:38)
+    #4 physics.fixed_gravity.free_fall_is_constant_acceleration: constant_acceleration(stone, ground, 0 s, 1 s, -9.8 m/s^2)  (fixed_gravity.ov:16)
+    #5 physics.frames.acceleration_at_interval_start: acceleration(stone, ground, 0 s, -9.8 m/s^2)  (frames.ov:82)
+    #6 physics.fixed_mechanics.newton_second_law: net_force(stone, ground, 0 s, -19.6 N)  (fixed_mechanics.ov:19)
+    #7 ov.query.gravity_force.1: ov.query.gravity_force.1(-19.6 N)  (fixed_gravity.ov:40)
+fixed_gravity.ov:51 [test gravity_does_not_cross_reference_frames]  query PROVE net_force(stone, train, 0 s, -19.6 N)
+  UNKNOWN (missing_facts)  missing: uniform_gravity(stone, train, 0 s, Var(name='V_duration'), Var(name='V_a')); constant_net_force(stone, train, 0 s, Var(name='V_duration'), Var(name='V_force')); constant_net_force(stone, train, 0 s, Var(name='V_duration'), -19.6 N)
+  expect UNKNOWN: ok
+fixed_gravity.ov:61 [test gravity_force_requires_positive_mass]  query PROVE net_force(stone, ground, 0 s, -19.6 N)
+  UNKNOWN (missing_facts)  missing: mass(stone, Var(name='V_m')); constant_net_force(stone, ground, 0 s, Var(name='V_duration'), -19.6 N)
+  expect UNKNOWN: ok
+4/4 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_mechanics.ov
+fixed_mechanics.ov:43 [test fixed_frame_force]  query FIND ?force WHERE net_force(cart, lab, 0 s, ?force)
+  PROVEN  force = 18 N  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 fixed_frame_force_s.L40: mass(cart, 12 kg)  (fixed_mechanics.ov:40)
+    #3 fixed_frame_force_s.L41: acceleration(cart, lab, 0 s, 1.5 m/s^2)  (fixed_mechanics.ov:41)
+    #4 physics.fixed_mechanics.newton_second_law: net_force(cart, lab, 0 s, 18 N)  (fixed_mechanics.ov:19)
+    #5 ov.query.fixed_frame_force_s.1: ov.query.fixed_frame_force_s.1(18 N)  (fixed_mechanics.ov:43)
+fixed_mechanics.ov:54 [test force_with_different_frame_is_unknown]  query PROVE net_force(cart, lab, 0 s, 18 N)
+  UNKNOWN (missing_facts)  missing: constant_net_force(cart, lab, 0 s, Var(name='V_duration'), Var(name='V_force')); constant_net_force(cart, lab, 0 s, Var(name='V_duration'), 18 N)
+  expect UNKNOWN: ok
+fixed_mechanics.ov:65 [test force_with_nonpositive_mass_is_unknown]  query PROVE net_force(cart, lab, 0 s, -18 N)
+  UNKNOWN (missing_facts)  missing: constant_net_force(cart, lab, 0 s, Var(name='V_duration'), -18 N)
+  expect UNKNOWN: ok
+fixed_mechanics.ov:77 [test constant_force_moves_the_body]  query FIND ?v WHERE velocity(cart, lab, 5 s, ?v)
+  PROVEN  v = 13 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 pushed_cart.L73: mass(cart, 2 kg)  (fixed_mechanics.ov:73)
+    #3 pushed_cart.L74: velocity(cart, lab, 0 s, 3 m/s)  (fixed_mechanics.ov:74)
+    #4 pushed_cart.L75: constant_net_force(cart, lab, 0 s, 5 s, 4 N)  (fixed_mechanics.ov:75)
+    #5 physics.fixed_mechanics.newton_second_law_over_an_interval: constant_acceleration(cart, lab, 0 s, 5 s, 2 m/s^2)  (fixed_mechanics.ov:26)
+    #8 physics.frames.velocity_after_constant_acceleration: velocity(cart, lab, 5 s, 13 m/s)  (frames.ov:87)
+    #9 ov.query.pushed_cart.1: ov.query.pushed_cart.1(13 m/s)  (fixed_mechanics.ov:77)
+fixed_mechanics.ov:90 [test a_force_that_disagrees_with_m_a_blocks]  query FIND ?force WHERE net_force(cart, lab, 0 s, ?force)
+  INCONSISTENT  conflict: disagreeing_force.L86, disagreeing_force.L87, disagreeing_force.L88  trust {kernel}
+  expect INCONSISTENT: ok
+5/5 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_momentum.ov
+fixed_momentum.ov:50 [test fixed_frame_impulse_changes_velocity]  query FIND ?p WHERE momentum(cart, lab, 0 s, ?p)
+  PROVEN  p = 6 kg*m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 cart_impulse.L46: mass(cart, 2 kg)  (fixed_momentum.ov:46)
+    #3 cart_impulse.L47: velocity(cart, lab, 0 s, 3 m/s)  (fixed_momentum.ov:47)
+    #10 physics.fixed_momentum.momentum_from_velocity: momentum(cart, lab, 0 s, 6 kg*m/s)  (fixed_momentum.ov:15)
+    #13 ov.query.cart_impulse.1: ov.query.cart_impulse.1(6 kg*m/s)  (fixed_momentum.ov:50)
+fixed_momentum.ov:52 [test fixed_frame_impulse_changes_velocity]  query FIND ?j WHERE net_impulse(cart, lab, 0 s, 5 s, ?j)
+  PROVEN  j = 20 kg*m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #4 cart_impulse.L48: constant_net_force(cart, lab, 0 s, 5 s, 4 N)  (fixed_momentum.ov:48)
+    #5 physics.fixed_momentum.impulse_from_constant_net_force: net_impulse(cart, lab, 0 s, 5 s, 20 kg*m/s)  (fixed_momentum.ov:25)
+    #9 ov.query.cart_impulse.2: ov.query.cart_impulse.2(20 kg*m/s)  (fixed_momentum.ov:52)
+fixed_momentum.ov:54 [test fixed_frame_impulse_changes_velocity]  query FIND ?v WHERE velocity(cart, lab, 5 s, ?v)
+  PROVEN  v = 13 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 cart_impulse.L46: mass(cart, 2 kg)  (fixed_momentum.ov:46)
+    #3 cart_impulse.L47: velocity(cart, lab, 0 s, 3 m/s)  (fixed_momentum.ov:47)
+    #4 cart_impulse.L48: constant_net_force(cart, lab, 0 s, 5 s, 4 N)  (fixed_momentum.ov:48)
+    #6 physics.fixed_mechanics.newton_second_law_over_an_interval: constant_acceleration(cart, lab, 0 s, 5 s, 2 m/s^2)  (fixed_mechanics.ov:26)
+    #12 physics.frames.velocity_after_constant_acceleration: velocity(cart, lab, 5 s, 13 m/s)  (frames.ov:87)
+    #14 ov.query.cart_impulse.3: ov.query.cart_impulse.3(13 m/s)  (fixed_momentum.ov:54)
+fixed_momentum.ov:66 [test impulse_does_not_cross_reference_frames]  query PROVE velocity(cart, lab, 5 s, 13 m/s)
+  UNKNOWN (missing_facts)  missing: momentum(cart, lab, 5 s, Var(name='V_p')); momentum(cart, Var(name='V_child'), 5 s, Var(name='V_p')); velocity(cart, Var(name='V_child'), 5 s, Var(name='V_u'))
+  expect UNKNOWN: ok
+fixed_momentum.ov:78 [test impulse_does_not_change_at_another_duration]  query PROVE velocity(cart, lab, 4 s, 11 m/s)
+  UNKNOWN (missing_facts)  missing: momentum(cart, lab, 4 s, Var(name='V_p')); momentum(cart, Var(name='V_child'), 4 s, Var(name='V_p')); velocity(cart, Var(name='V_child'), 4 s, Var(name='V_u'))
+  expect UNKNOWN: ok
+5/5 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_plane.ov
+fixed_plane.ov:112 [test planar_frame_transform]  query FIND ?vx WHERE planar_velocity(ball, ground, 0 s, ?vx, 2 m/s)
+  PROVEN  vx = 10 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 planar_frame_transform_s.L109: planar_velocity(ball, train, 0 s, 2 m/s, -1 m/s)  (fixed_plane.ov:109)
+    #3 planar_frame_transform_s.L110: frame_velocity_2d(train, ground, 0 s, 8 m/s, 3 m/s)  (fixed_plane.ov:110)
+    #14 physics.fixed_plane.planar_galilean_velocity: planar_velocity(ball, ground, 0 s, 10 m/s, 2 m/s)  (fixed_plane.ov:78)
+    #15 ov.query.planar_frame_transform_s.1: ov.query.planar_frame_transform_s.1(10 m/s)  (fixed_plane.ov:112)
+fixed_plane.ov:124 [test planar_constant_acceleration]  query FIND ?x WHERE planar_position(ball, lab, 2 s, ?x, -20 m)
+  PROVEN  x = 8 m  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 planar_projectile_s.L120: planar_position(ball, lab, 0 s, 0 m, 0 m)  (fixed_plane.ov:120)
+    #3 planar_projectile_s.L121: planar_velocity(ball, lab, 0 s, 4 m/s, 0 m/s)  (fixed_plane.ov:121)
+    #4 planar_projectile_s.L122: constant_planar_acceleration(ball, lab, 0 s, 2 s, 0 m/s^2, -10 m/s^2)  (fixed_plane.ov:122)
+    #13 physics.fixed_plane.planar_position_after_constant_acceleration: planar_position(ball, lab, 2 s, 8 m, -20 m)  (fixed_plane.ov:96)
+    #14 ov.query.planar_projectile_s.1: ov.query.planar_projectile_s.1(8 m)  (fixed_plane.ov:124)
+fixed_plane.ov:126 [test planar_constant_acceleration]  query FIND ?vy WHERE planar_velocity(ball, lab, 2 s, 4 m/s, ?vy)
+  PROVEN  vy = -20 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #3 planar_projectile_s.L121: planar_velocity(ball, lab, 0 s, 4 m/s, 0 m/s)  (fixed_plane.ov:121)
+    #4 planar_projectile_s.L122: constant_planar_acceleration(ball, lab, 0 s, 2 s, 0 m/s^2, -10 m/s^2)  (fixed_plane.ov:122)
+    #12 physics.fixed_plane.planar_velocity_after_constant_acceleration: planar_velocity(ball, lab, 2 s, 4 m/s, -20 m/s)  (fixed_plane.ov:89)
+    #15 ov.query.planar_projectile_s.2: ov.query.planar_projectile_s.2(-20 m/s)  (fixed_plane.ov:126)
+fixed_plane.ov:137 [test planar_motion_does_not_cross_reference_frames]  query PROVE planar_velocity(ball, lab, 2 s, 4 m/s, -20 m/s)
+  UNKNOWN (missing_facts)  missing: planar_velocity(ball, Var(name='V_child'), 2 s, Var(name='V_ux'), Var(name='V_uy')); constant_planar_acceleration(ball, Var(name='V_child'), 0 s, Var(name='V_duration'), Var(name='V_ax'), Var(name='V_ay')); frame_velocity_2d(train, lab, Var(name='V_start'), Var(name='V_vx'), Var(name='V_vy'))
+  expect UNKNOWN: ok
+fixed_plane.ov:149 [test two_planar_velocities_in_one_context_block]  query FIND ?vx WHERE planar_velocity(ball, ground, 0 s, ?vx, 1 m/s)
+  INCONSISTENT  conflict: conflicting_planar_velocity.L145, conflicting_planar_velocity.L146  trust {kernel}
+  expect INCONSISTENT: ok
+5/5 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_plane_mechanics.ov
+fixed_plane_mechanics.ov:31 [test planar_fixed_frame_force]  query FIND ?fx WHERE planar_net_force(cart, lab, 0 s, ?fx, -8 N)
+  PROVEN  fx = 6 N  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 planar_fixed_frame_force_s.L28: mass(cart, 2 kg)  (fixed_plane_mechanics.ov:28)
+    #3 planar_fixed_frame_force_s.L29: planar_acceleration(cart, lab, 0 s, 3 m/s^2, -4 m/s^2)  (fixed_plane_mechanics.ov:29)
+    #4 physics.fixed_plane_mechanics.planar_newton_second_law: planar_net_force(cart, lab, 0 s, 6 N, -8 N)  (fixed_plane_mechanics.ov:19)
+    #7 ov.query.planar_fixed_frame_force_s.1: ov.query.planar_fixed_frame_force_s.1(6 N)  (fixed_plane_mechanics.ov:31)
+fixed_plane_mechanics.ov:42 [test planar_force_requires_the_same_frame_and_positive_mass]  query PROVE planar_net_force(cart, lab, 0 s, 6 N, -8 N)
+  UNKNOWN (missing_facts)  missing: constant_planar_acceleration(cart, lab, 0 s, Var(name='V_duration'), Var(name='V_ax'), Var(name='V_ay'))
+  expect UNKNOWN: ok
+2/2 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_projectile.ov
+fixed_projectile.ov:30 [test projectile_position_in_one_fixed_frame]  query FIND ?x WHERE planar_position(ball, field, 2 s, ?x, 10 m)
+  PROVEN  x = 24 m  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 projectile_position_s.L26: planar_position(ball, field, 0 s, 0 m, 0 m)  (fixed_projectile.ov:26)
+    #3 projectile_position_s.L27: planar_velocity(ball, field, 0 s, 12 m/s, 15 m/s)  (fixed_projectile.ov:27)
+    #4 projectile_position_s.L28: vertical_uniform_gravity(ball, field, 0 s, 2 s, -10 m/s^2)  (fixed_projectile.ov:28)
+    #5 physics.fixed_projectile.vertical_gravity_is_constant_planar_acceleration: constant_planar_acceleration(ball, field, 0 s, 2 s, 0 m/s^2, -10 m/s^2)  (fixed_projectile.ov:16)
+    #14 physics.fixed_plane.planar_position_after_constant_acceleration: planar_position(ball, field, 2 s, 24 m, 10 m)  (fixed_plane.ov:96)
+    #15 ov.query.projectile_position_s.1: ov.query.projectile_position_s.1(24 m)  (fixed_projectile.ov:30)
+fixed_projectile.ov:32 [test projectile_position_in_one_fixed_frame]  query FIND ?vy WHERE planar_velocity(ball, field, 2 s, 12 m/s, ?vy)
+  PROVEN  vy = -5 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #3 projectile_position_s.L27: planar_velocity(ball, field, 0 s, 12 m/s, 15 m/s)  (fixed_projectile.ov:27)
+    #4 projectile_position_s.L28: vertical_uniform_gravity(ball, field, 0 s, 2 s, -10 m/s^2)  (fixed_projectile.ov:28)
+    #5 physics.fixed_projectile.vertical_gravity_is_constant_planar_acceleration: constant_planar_acceleration(ball, field, 0 s, 2 s, 0 m/s^2, -10 m/s^2)  (fixed_projectile.ov:16)
+    #13 physics.fixed_plane.planar_velocity_after_constant_acceleration: planar_velocity(ball, field, 2 s, 12 m/s, -5 m/s)  (fixed_plane.ov:89)
+    #16 ov.query.projectile_position_s.2: ov.query.projectile_position_s.2(-5 m/s)  (fixed_projectile.ov:32)
+fixed_projectile.ov:44 [test projectile_motion_does_not_cross_reference_frames]  query PROVE planar_position(ball, train, 2 s, 24 m, 10 m)
+  UNKNOWN (missing_facts)  missing: planar_position(ball, train, Var(name='V_start'), Var(name='V_x'), Var(name='V_y'))
+  expect UNKNOWN: ok
+3/3 expectations met
+exit 0
+=== src/openverifiers/packages/physics/fixed_rotation.ov
+fixed_rotation.ov:95 [test fixed_axis_torque]  query FIND ?torque WHERE net_torque(wheel, axle, lab, 0 s, ?torque)
+  PROVEN  torque = 12 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.wheel.RigidBody: ov.isa(wheel, RigidBody)  (fixed_rotation.ov:88)
+    #2 wheel_torque.L91: fixed_axis(wheel, axle, lab)  (fixed_rotation.ov:91)
+    #3 wheel_torque.L92: moment_of_inertia(wheel, axle, 4 kg*m^2)  (fixed_rotation.ov:92)
+    #4 wheel_torque.L93: angular_acceleration(wheel, axle, lab, 0 s, 3 1/s^2)  (fixed_rotation.ov:93)
+    #5 physics.fixed_rotation.rotational_second_law: net_torque(wheel, axle, lab, 0 s, 12 J)  (fixed_rotation.ov:33)
+    #6 ov.query.wheel_torque.1: ov.query.wheel_torque.1(12 J)  (fixed_rotation.ov:95)
+fixed_rotation.ov:108 [test fixed_axis_angular_velocity]  query FIND ?omega WHERE angular_velocity(wheel, axle, lab, 4 s, ?omega)
+  PROVEN  omega = 14 Hz  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.wheel.RigidBody: ov.isa(wheel, RigidBody)  (fixed_rotation.ov:101)
+    #2 wheel_motion.L104: fixed_axis(wheel, axle, lab)  (fixed_rotation.ov:104)
+    #3 wheel_motion.L105: angular_velocity(wheel, axle, lab, 0 s, 2 Hz)  (fixed_rotation.ov:105)
+    #4 wheel_motion.L106: constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 1/s^2)  (fixed_rotation.ov:106)
+    #6 physics.fixed_rotation.angular_velocity_after_constant_acceleration: angular_velocity(wheel, axle, lab, 4 s, 14 Hz)  (fixed_rotation.ov:47)
+    #7 ov.query.wheel_motion.1: ov.query.wheel_motion.1(14 Hz)  (fixed_rotation.ov:108)
+fixed_rotation.ov:121 [test rotation_does_not_cross_axes_or_frames]  query PROVE net_torque(wheel, axle, lab, 0 s, 12 N*m)
+  UNKNOWN (missing_facts)  missing: constant_angular_acceleration(wheel, axle, lab, 0 s, Var(name='V_duration'), Var(name='V_alpha'))
+  expect UNKNOWN: ok
+fixed_rotation.ov:134 [test fixed_axis_kinetic_energy]  query FIND ?e WHERE kinetic_energy(wheel, lab, 0 s, ?e)
+  PROVEN  e = 18 J  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.wheel.RigidBody: ov.isa(wheel, RigidBody)  (fixed_rotation.ov:127)
+    #2 spinning_wheel.L130: fixed_axis(wheel, axle, lab)  (fixed_rotation.ov:130)
+    #3 spinning_wheel.L131: moment_of_inertia(wheel, axle, 4 kg*m^2)  (fixed_rotation.ov:131)
+    #4 spinning_wheel.L132: angular_velocity(wheel, axle, lab, 0 s, 3 Hz)  (fixed_rotation.ov:132)
+    #5 physics.fixed_rotation.kinetic_energy_about_a_fixed_axis: kinetic_energy(wheel, lab, 0 s, 18 J)  (fixed_rotation.ov:78)
+    #6 ov.query.spinning_wheel.1: ov.query.spinning_wheel.1(18 J)  (fixed_rotation.ov:134)
+fixed_rotation.ov:148 [test spin_contradicts_nonrotating]  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 0 s, ?w)
+  INCONSISTENT  conflict: isa.wheel.RigidBody, spinning_but_nonrotating.L145, spinning_but_nonrotating.L146  trust {kernel}
+  expect INCONSISTENT: ok
+fixed_rotation.ov:161 [test spin_without_a_fixed_axis_contradicts_nonrotating]  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 0 s, ?w)
+  INCONSISTENT  conflict: free_spin.L158, free_spin.L159, isa.wheel.RigidBody  trust {kernel}
+  expect INCONSISTENT: ok
+fixed_rotation.ov:177 [test an_axis_fixed_in_two_moving_frames_is_inconsistent]  query FIND ?e WHERE kinetic_energy(wheel, lab, 0 s, ?e)
+  INCONSISTENT  conflict: isa.wheel.RigidBody, two_rest_frames.L171, two_rest_frames.L172, two_rest_frames.L175  trust {kernel}
+  expect INCONSISTENT: ok
+fixed_rotation.ov:191 [test spin_up_from_rest]  query FIND ?w WHERE angular_velocity(wheel, axle, lab, 4 s, ?w)
+  PROVEN  w = 12 Hz  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.wheel.RigidBody: ov.isa(wheel, RigidBody)  (fixed_rotation.ov:184)
+    #2 spin_up.L187: fixed_axis(wheel, axle, lab)  (fixed_rotation.ov:187)
+    #3 spin_up.L188: nonrotating(wheel, lab, 0 s)  (fixed_rotation.ov:188)
+    #4 spin_up.L189: constant_angular_acceleration(wheel, axle, lab, 0 s, 4 s, 3 1/s^2)  (fixed_rotation.ov:189)
+    #6 physics.fixed_rotation.nonrotating_body_on_a_fixed_axis: angular_velocity(wheel, axle, lab, 0 s, 0 Hz)  (fixed_rotation.ov:64)
+    #7 physics.fixed_rotation.angular_velocity_after_constant_acceleration: angular_velocity(wheel, axle, lab, 4 s, 12 Hz)  (fixed_rotation.ov:47)
+    #8 ov.query.spin_up.1: ov.query.spin_up.1(12 Hz)  (fixed_rotation.ov:191)
+8/8 expectations met
+exit 0
+=== src/openverifiers/packages/physics/frames.ov
+frames.ov:117 [test same_frame_transform]  query FIND ?v WHERE velocity(ball, ground, 0 s, ?v)
+  PROVEN  v = 10 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 same_frame.L114: velocity(ball, train, 0 s, 2 m/s)  (frames.ov:114)
+    #3 same_frame.L115: frame_velocity(train, ground, 0 s, 8 m/s)  (frames.ov:115)
+    #8 physics.frames.galilean_velocity: velocity(ball, ground, 0 s, 10 m/s)  (frames.ov:72)
+    #9 ov.query.same_frame.1: ov.query.same_frame.1(10 m/s)  (frames.ov:117)
+frames.ov:130 [test different_time_is_unknown]  query PROVE velocity(ball, ground, 0 s, 10 m/s)
+  UNKNOWN (missing_facts)  missing: frame_velocity(train, ground, 0 s, Var(name='V_v')); frame_velocity(train, ground, Var(name='V_start'), Var(name='V_v')); velocity(ball, ground, Var(name='V_start'), Var(name='V_u'))
+  expect UNKNOWN: ok
+frames.ov:142 [test different_frame_is_unknown]  query PROVE velocity(ball, ground, 0 s, 10 m/s)
+  UNKNOWN (missing_facts)  missing: frame_velocity(train, ground, 0 s, Var(name='V_v')); frame_velocity(train, ground, Var(name='V_start'), Var(name='V_v')); velocity(ball, ground, Var(name='V_start'), Var(name='V_u'))
+  expect UNKNOWN: ok
+frames.ov:154 [test fixed_frame_constant_acceleration]  query FIND ?v WHERE velocity(ball, train, 3 s, ?v)
+  PROVEN  v = 8 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 fixed_frame_motion.L150: velocity(ball, train, 0 s, 2 m/s)  (frames.ov:150)
+    #4 fixed_frame_motion.L152: constant_acceleration(ball, train, 0 s, 3 s, 2 m/s^2)  (frames.ov:152)
+    #7 physics.frames.velocity_after_constant_acceleration: velocity(ball, train, 3 s, 8 m/s)  (frames.ov:87)
+    #9 ov.query.fixed_frame_motion.1: ov.query.fixed_frame_motion.1(8 m/s)  (frames.ov:154)
+frames.ov:156 [test fixed_frame_constant_acceleration]  query FIND ?x WHERE position(ball, train, 3 s, ?x)
+  PROVEN  x = 20 m  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #2 fixed_frame_motion.L150: velocity(ball, train, 0 s, 2 m/s)  (frames.ov:150)
+    #3 fixed_frame_motion.L151: position(ball, train, 0 s, 5 m)  (frames.ov:151)
+    #4 fixed_frame_motion.L152: constant_acceleration(ball, train, 0 s, 3 s, 2 m/s^2)  (frames.ov:152)
+    #8 physics.frames.position_after_constant_acceleration: position(ball, train, 3 s, 20 m)  (frames.ov:94)
+    #10 ov.query.fixed_frame_motion.2: ov.query.fixed_frame_motion.2(20 m)  (frames.ov:156)
+frames.ov:158 [test fixed_frame_constant_acceleration]  query FIND ?a WHERE acceleration(ball, train, 0 s, ?a)
+  PROVEN  a = 2 m/s^2  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #4 fixed_frame_motion.L152: constant_acceleration(ball, train, 0 s, 3 s, 2 m/s^2)  (frames.ov:152)
+    #5 physics.frames.acceleration_at_interval_start: acceleration(ball, train, 0 s, 2 m/s^2)  (frames.ov:82)
+    #6 ov.query.fixed_frame_motion.3: ov.query.fixed_frame_motion.3(2 m/s^2)  (frames.ov:158)
+frames.ov:171 [test acceleration_with_mixed_frame_is_unknown]  query PROVE velocity(ball, train, 3 s, 8 m/s)
+  UNKNOWN (missing_facts)  missing: velocity(ball, Var(name='V_child'), 3 s, Var(name='V_u')); constant_acceleration(ball, Var(name='V_child'), 0 s, Var(name='V_duration'), Var(name='V_a')); body_point(ball, Var(name='V_b'))
+  expect UNKNOWN: ok
+frames.ov:183 [test an_interval_must_have_positive_length]  query PROVE acceleration(ball, lab, 0 s, 2 m/s^2)
+  UNKNOWN (open_world)
+  expect UNKNOWN: ok
+frames.ov:196 [test body_point_inherits_only_explicit_nonrotating_motion]  query FIND ?v WHERE velocity(bolt, lab, 0 s, ?v)
+  PROVEN  v = 3 m/s  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 isa.platform.RigidBody: ov.isa(platform, RigidBody)  (frames.ov:189)
+    #2 isa.bolt.BodyPoint: ov.isa(bolt, BodyPoint)  (frames.ov:190)
+    #4 rigid_translation.L192: body_point(bolt, platform)  (frames.ov:192)
+    #5 rigid_translation.L193: nonrotating(platform, lab, 0 s)  (frames.ov:193)
+    #6 rigid_translation.L194: velocity(platform, lab, 0 s, 3 m/s)  (frames.ov:194)
+    #7 physics.frames.point_velocity_of_nonrotating_rigid_body: velocity(bolt, lab, 0 s, 3 m/s)  (frames.ov:104)
+    #8 ov.query.rigid_translation.1: ov.query.rigid_translation.1(3 m/s)  (frames.ov:196)
+frames.ov:208 [test body_point_without_motion_model_is_unknown]  query PROVE velocity(bolt, lab, 0 s, 3 m/s)
+  UNKNOWN (missing_facts)  missing: velocity(bolt, Var(name='V_child'), 0 s, Var(name='V_u')); velocity(bolt, Var(name='V_child'), Var(name='V_start'), Var(name='V_u')); nonrotating(platform, Var(name='V_child'), Var(name='V_start'))
+  expect UNKNOWN: ok
+frames.ov:222 [test incompatible_observations_block]  query FIND ?v WHERE velocity(cart, ground, 0 s, ?v)
+  INCONSISTENT  conflict: conflicting_velocity.L218, conflicting_velocity.L219  trust {kernel}
+  expect INCONSISTENT: ok
+frames.ov:235 [test other_frames_and_instants_do_not_conflict]  query PROVE velocity(cart, lab, 0 s, 3 m/s)
+  PROVEN  assumptions {}  proof: 1 steps  trust {kernel}
+  expect PROVEN: ok
+    #2 separate_observations.L231: velocity(cart, lab, 0 s, 3 m/s)  (frames.ov:231)
+frames.ov:249 [test a_frame_cycle_blocks_the_transform]  query PROVE frame_cycle(train, 0 s)
+  PROVEN  assumptions {}  proof: 7 steps  trust {kernel}
+  expect PROVEN: ok
+    #3 frame_cycle_s.L246: frame_velocity(train, ground, 0 s, 8 m/s)  (frames.ov:246)
+    #4 frame_cycle_s.L247: frame_velocity(ground, train, 0 s, -8 m/s)  (frames.ov:247)
+    #7 physics.frames.stated_frame_link: frame_link(train, ground, 0 s)  (frames.ov:60)
+    #8 physics.frames.stated_frame_link: frame_link(ground, train, 0 s)  (frames.ov:60)
+    #10 physics.frames.frame_above_parent: frame_above(ground, train, 0 s)  (frames.ov:62)
+    #11 physics.frames.frame_above_ancestor: frame_above(train, train, 0 s)  (frames.ov:64)
+    #13 physics.frames.frame_on_a_cycle: frame_cycle(train, 0 s)  (frames.ov:67)
+frames.ov:251 [test a_frame_cycle_blocks_the_transform]  query PROVE velocity(ball, ground, 0 s, 10 m/s)
+  UNKNOWN (missing_facts)  missing: velocity(ball, ground, Var(name='V_start'), Var(name='V_u')); body_point(ball, Var(name='V_b'))
+  expect UNKNOWN: ok
+frames.ov:262 [test a_contradictory_reverse_pair_is_inconsistent]  query PROVE frame_cycle(train, 0 s)
+  INCONSISTENT  conflict: reverse_pair_s.L259, reverse_pair_s.L260  trust {kernel}
+  expect INCONSISTENT: ok
+frames.ov:275 [test inertial_frames_keep_one_relative_velocity]  query FIND ?v WHERE velocity(ball, ground, 2 s, ?v)
+  INCONSISTENT  conflict: accelerating_frames_s.L272, accelerating_frames_s.L273  trust {kernel}
+  expect INCONSISTENT: ok
+frames.ov:285 [test a_frame_is_at_rest_in_itself]  query PROVE frame_cycle(lab, 0 s)
+  INCONSISTENT  conflict: self_frame_s.L283  trust {kernel}
+  expect INCONSISTENT: ok
+17/17 expectations met
+exit 0
+=== src/openverifiers/packages/physics/gravitation.ov
+check class CircularOrbit is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of CircularOrbit: sat
+    re-check [checker] kepler = 1, r = 1, period = 1: every invariant holds
+exit 0
+=== src/openverifiers/packages/physics/mechanics.ov
+mechanics.ov:95 [test newton2_mass]  query FIND ?m WHERE t.block.mass = ?m
+  PROVEN  m = 5 kg  assumptions {}  trust {kernel}
+  expect PROVEN: ok
+    #0 t.L92: net_force(block, 10 N)  (mechanics.ov:92)
+    #1 t.L93: Body.accel(block, 2 m/s^2)  (mechanics.ov:93)
+    #2 physics.mechanics.newton2#mass: Body.mass(block, 5 kg)  (mechanics.ov:20)
+    #3 ov.query.t.1: ov.query.t.1(5 kg)  (mechanics.ov:95)
+mechanics.ov:101  query [test suvat_distance] FIND ?s WHERE ConstantAcceleration{ u = 4 m/s, a = 2 m/s^2, t = 3 s, s = ?s }
+  PROVEN  ?s = 21 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ConstantAcceleration: sat
+    re-check [checker] u = 4, a = 2, t = 3, v = 10, s = 21: every invariant holds
+    block ?s = 21 m
+    solve [z3] invariants of ConstantAcceleration minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+mechanics.ov:107  query [test suvat_final_speed] FIND ?v WHERE ConstantAcceleration{ u = 0 m/s, a = 3 m/s^2, t = 4 s, v = ?v }
+  PROVEN  ?v = 12 m/s  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ConstantAcceleration: sat
+    re-check [checker] u = 0, a = 3, t = 4, v = 12, s = 24: every invariant holds
+    block ?v = 12 m/s
+    solve [z3] invariants of ConstantAcceleration minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+mechanics.ov:114  query [test suvat_time_from_distance] COUNT ?t WHERE ConstantAcceleration{ u = 0 m/s, a = 2 m/s^2, s = 16 m, t = ?t }
+  UNKNOWN  (plugin_unknown)  ?t = 4  count = 1
+  expect: FAILED (got verdict UNKNOWN)
+    enumerate [z3, incremental] invariants of ConstantAcceleration: 1 model(s); then unsat
+    re-check [checker] u = 0, a = 2, t = 4, v = 8, s = 16: every invariant holds
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+mechanics.ov:120  query [test braking_distance] FIND ?s WHERE ConstantAcceleration{ u = 20 m/s, v = 0 m/s, a = -5 m/s^2, s = ?s }
+  PROVEN  ?s = 40 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ConstantAcceleration: sat
+    re-check [checker] u = 20, a = -5, t = 4, v = 0, s = 40: every invariant holds
+    block ?s = 40 m
+    solve [z3] invariants of ConstantAcceleration minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+mechanics.ov:126  query [test force_from_motion] FIND ?F WHERE ConstantForce{ m = 2 kg, u = 0 m/s, v = 6 m/s, t = 3 s, F = ?F }
+  PROVEN  ?F = 4 N  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of ConstantForce: sat
+    re-check [checker] u = 0, a = 2, t = 3, v = 6, s = 9, m = 2, F = 4: every invariant holds
+    block ?F = 4 N
+    solve [z3] invariants of ConstantForce minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ConstantForce minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+mechanics.ov:132  query [test drop_speed] FIND ?v WHERE UniformGravity{ m = 1 kg, g = 10 m/s^2, u = 0 m/s, s = -5 m, v = ?v }
+  PROVEN  ?v = -10 m/s  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of UniformGravity: sat
+    re-check [checker] u = 0, a = -10, t = 1, v = -10, s = -5, m = 1, F = -10, g = 10, W = 10: every invariant holds
+    block ?v = -10 m/s
+    solve [z3] invariants of UniformGravity minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of UniformGravity minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+mechanics.ov:138  query [test work_energy_no_counterexample] COUNTEREXAMPLE ConstantForce.work_energy
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not ConstantForce.work_energy (without the invariants): sat
+    solve [z3] invariants of ConstantForce and not ConstantForce.work_energy: unsat
+    re-solve [z3, fresh solver] invariants of ConstantForce and not ConstantForce.work_energy: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity, ConstantForce.newton2
+mechanics.ov:144  query [test negative_mass_rejected] FIND ?a WHERE ConstantForce{ m = -2 kg, F = 4 N, a = ?a }
+  UNKNOWN  (plugin_unknown)  fails: ConstantForce.positive_mass
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of ConstantForce: unsat
+    re-solve [z3, fresh solver] invariants of ConstantForce: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+mechanics.ov:150  query [test recoil_by_composition] FIND ?v WHERE BodyPair{ b1 = ConstantForce{ m = 2 kg, u = 0 m/s, v = 6 m/s }, b2 = ConstantForce{ m = 3 kg, u = 0 m/s, v = ?v } }
+  PROVEN  ?v = -4 m/s  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of BodyPair: sat
+    re-check [checker] b1 = (0, 6, 1, 6, 3, 2, 12), b2 = (0, -4, 1, -4, -2, 3, -12), push = 12: every invariant holds
+    block ?v = -4 m/s
+    solve [z3] invariants of BodyPair minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of BodyPair minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+check class ConstantAcceleration is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of ConstantAcceleration: sat
+    re-check [checker] u = 0, a = 0, t = 0, v = 0, s = 0: every invariant holds
+check theorem ConstantAcceleration.suvat_v
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantAcceleration.suvat_v (without the invariants): sat
+    solve [z3] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_v: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_v: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.velocity
+check theorem ConstantAcceleration.suvat_s
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantAcceleration.suvat_s (without the invariants): sat
+    solve [z3] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_s: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_s: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement
+check theorem ConstantAcceleration.suvat_timeless
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantAcceleration.suvat_timeless (without the invariants): sat
+    solve [z3] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_timeless: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_timeless: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity
+check theorem ConstantAcceleration.suvat_average
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantAcceleration.suvat_average (without the invariants): sat
+    solve [z3] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_average: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_average: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity
+check theorem ConstantAcceleration.suvat_final
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantAcceleration.suvat_final (without the invariants): sat
+    solve [z3] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_final: unsat
+    re-solve [z3, fresh solver] invariants of ConstantAcceleration and not ConstantAcceleration.suvat_final: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity
+check class ConstantForce is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of ConstantForce: sat
+    re-check [checker] u = 0, a = 0, t = 0, v = 0, s = 0, m = 1, F = 0: every invariant holds
+check theorem ConstantForce.work_energy
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantForce.work_energy (without the invariants): sat
+    solve [z3] invariants of ConstantForce and not ConstantForce.work_energy: unsat
+    re-solve [z3, fresh solver] invariants of ConstantForce and not ConstantForce.work_energy: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity, ConstantForce.newton2
+check theorem ConstantForce.impulse
+  PROVEN  trust {kernel}
+    solve [z3] not ConstantForce.impulse (without the invariants): sat
+    solve [z3] invariants of ConstantForce and not ConstantForce.impulse: unsat
+    re-solve [z3, fresh solver] invariants of ConstantForce and not ConstantForce.impulse: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.velocity, ConstantForce.newton2
+check class UniformGravity is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of UniformGravity: sat
+    re-check [checker] u = 0, a = -1, t = 0, v = 0, s = 0, m = 1, F = -1, g = 1, W = 1: every invariant holds
+check theorem UniformGravity.free_fall_accel
+  PROVEN  trust {kernel}
+    solve [z3] not UniformGravity.free_fall_accel (without the invariants): sat
+    solve [z3] invariants of UniformGravity and not UniformGravity.free_fall_accel: unsat
+    re-solve [z3, fresh solver] invariants of UniformGravity and not UniformGravity.free_fall_accel: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantForce.newton2, ConstantForce.positive_mass, UniformGravity.gravity_only, UniformGravity.weight
+check theorem UniformGravity.energy_conservation
+  PROVEN  trust {kernel}
+    solve [z3] not UniformGravity.energy_conservation (without the invariants): sat
+    solve [z3] invariants of UniformGravity and not UniformGravity.energy_conservation: unsat
+    re-solve [z3, fresh solver] invariants of UniformGravity and not UniformGravity.energy_conservation: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ConstantAcceleration.displacement, ConstantAcceleration.velocity, lemma:UniformGravity.free_fall_accel
+check class BodyPair is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of BodyPair: sat
+    re-check [checker] b1 = (0, 0, 0, 0, 0, 1, 0), b2 = (0, 0, 0, 0, 0, 1, 0), push = 0: every invariant holds
+check theorem BodyPair.momentum
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G3_b1_a, G11_b2_a together, so G3_b1_a = 0
+    symmetry: every constraint is invariant under shifting G4_b1_t, G12_b2_t together, so G4_b1_t = 0
+    symmetry: every constraint is invariant under shifting G6_b1_s, G14_b2_s together, so G6_b1_s = 0
+    symmetry: every constraint is invariant under shifting G8_b1_F, G16_b2_F together, so G8_b1_F = 0
+    solve [z3] not BodyPair.momentum (without the invariants): sat
+    solve [z3] invariants of BodyPair and not BodyPair.momentum: unsat
+    re-solve [z3, fresh solver] invariants of BodyPair and not BodyPair.momentum: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: BodyPair.isolated, BodyPair.isolated#2, BodyPair.same_time, ConstantAcceleration.velocity@BodyPair.b1, ConstantAcceleration.velocity@BodyPair.b2, ConstantForce.newton2@BodyPair.b1, ConstantForce.newton2@BodyPair.b2
+check theorem BodyPair.impulse_balance
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G3_b1_a, G11_b2_a together, so G3_b1_a = 0
+    symmetry: every constraint is invariant under shifting G4_b1_t, G12_b2_t together, so G4_b1_t = 0
+    symmetry: every constraint is invariant under shifting G6_b1_s, G14_b2_s together, so G6_b1_s = 0
+    symmetry: every constraint is invariant under shifting G8_b1_F, G16_b2_F together, so G8_b1_F = 0
+    solve [z3] not BodyPair.impulse_balance (without the invariants): sat
+    solve [z3] invariants of BodyPair and not BodyPair.impulse_balance: unsat
+    re-solve [z3, fresh solver] invariants of BodyPair and not BodyPair.impulse_balance: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: BodyPair.isolated, BodyPair.isolated#2, BodyPair.same_time, ConstantAcceleration.velocity@BodyPair.b1, ConstantAcceleration.velocity@BodyPair.b2, ConstantForce.newton2@BodyPair.b1, ConstantForce.newton2@BodyPair.b2
+8/10 expectations met
+exit 1
+=== src/openverifiers/packages/physics/optics.ov
+optics.ov:116  query [test a_source_at_the_centre_of_curvature_is_imaged_on_itself] FIND ?v WHERE SphericalMirror{ index = 1, radius = 1 m, focal = 50 cm, vergence_in = 1 m^-1, vergence_out = ?v }
+  PROVEN  ?v = -1 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of SphericalMirror: sat
+    re-check [checker] index = 1, radius = 1, focal = 1/2, vergence_in = 1, vergence_out = -1: every invariant holds
+    block ?v = -1 1/m
+    solve [z3] invariants of SphericalMirror minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:124  query [test a_concave_mirror_images_a_far_object_inside_its_centre] FIND ?v WHERE SphericalMirror{ index = 1, radius = 20 cm, focal = 10 cm, vergence_in = 4 m^-1, vergence_out = ?v }
+  PROVEN  ?v = -6 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of SphericalMirror: sat
+    re-check [checker] index = 1, radius = 1/5, focal = 1/10, vergence_in = 4, vergence_out = -6: every invariant holds
+    block ?v = -6 1/m
+    solve [z3] invariants of SphericalMirror minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:132  query [test a_convex_mirror_gives_a_virtual_image] FIND ?v WHERE SphericalMirror{ index = 1, radius = -40 cm, focal = -20 cm, vergence_in = 5 m^-1, vergence_out = ?v }
+  PROVEN  ?v = 10 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of SphericalMirror: sat
+    re-check [checker] index = 1, radius = -2/5, focal = -1/5, vergence_in = 5, vergence_out = 10: every invariant holds
+    block ?v = 10 1/m
+    solve [z3] invariants of SphericalMirror minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:140  query [test a_mirror_facing_a_medium_focuses_collimated_light_at_its_focal_point] FIND ?v WHERE SphericalMirror{ index = 2, radius = 1 m, focal = 50 cm, vergence_in = 0 m^-1, vergence_out = ?v }
+  PROVEN  ?v = -4 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of SphericalMirror: sat
+    re-check [checker] index = 2, radius = 1, focal = 1/2, vergence_in = 0, vergence_out = -4: every invariant holds
+    block ?v = -4 1/m
+    solve [z3] invariants of SphericalMirror minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:147  query [test a_mirror_radius_must_be_twice_its_focal_length] FIND ?v WHERE SphericalMirror{ index = 1, radius = 10 cm, focal = 10 cm, vergence_in = 1 m^-1, vergence_out = ?v }
+  UNKNOWN  (plugin_unknown)  fails: SphericalMirror.paraxial_reflection
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of SphericalMirror: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:155  query [test apparent_depth_is_a_reduced_distance] FIND ?r WHERE Medium{ length = 12 cm, index = 4/3, reduced = ?r }
+  PROVEN  ?r = 0.09 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of Medium: sat
+    re-check [checker] length = 3/25, index = 4/3, reduced = 9/100: every invariant holds
+    block ?r = 0.09 m
+    solve [z3] invariants of Medium minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Medium minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:161  query [test an_index_below_one_is_not_a_medium] FIND ?r WHERE Medium{ length = 12 cm, index = 1/2, reduced = ?r }
+  UNKNOWN  (plugin_unknown)  fails: Medium.physical
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of Medium: unsat
+    re-solve [z3, fresh solver] invariants of Medium: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:167  query [test a_source_at_a_lens_focus_gives_collimated_light] FIND ?v WHERE ThinLens{ focal = 20 cm, vergence_in = 5 m^-1, vergence_out = ?v }
+  PROVEN  ?v = 0 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of ThinLens: sat
+    re-check [checker] index = 1, focal = 1/5, vergence_in = 5, vergence_out = 0: every invariant holds
+    block ?v = 0 1/m
+    solve [z3] invariants of ThinLens minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ThinLens minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:174  query [test a_converging_lens_forms_a_real_image] FIND ?v WHERE ThinLens{ focal = 20 cm, vergence_in = 4 m^-1, vergence_out = ?v }
+  PROVEN  ?v = -1 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of ThinLens: sat
+    re-check [checker] index = 1, focal = 1/5, vergence_in = 4, vergence_out = -1: every invariant holds
+    block ?v = -1 1/m
+    solve [z3] invariants of ThinLens minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of ThinLens minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:180  query [test a_lens_outside_air_is_not_an_instance] FIND ?v WHERE ThinLens{ index = 4/3, focal = 20 cm, vergence_in = 5 m^-1, vergence_out = ?v }
+  UNKNOWN  (plugin_unknown)  fails: ThinLens.in_air
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of ThinLens: unsat
+    re-solve [z3, fresh solver] invariants of ThinLens: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:188  query [test refraction_at_a_convex_glass_surface] FIND ?v WHERE RefractingSurface{ n1 = 1, n2 = 3/2, radius = 10 cm, vergence_in = 4 m^-1, vergence_out = ?v }
+  PROVEN  ?v = -1 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [small-scope [-4, 4]] invariants of RefractingSurface: sat
+    re-check [checker] n1 = 1, n2 = 3/2, radius = 1/10, vergence_in = 4, vergence_out = -1: every invariant holds
+    block ?v = -1 1/m
+    solve [z3] invariants of RefractingSurface minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of RefractingSurface minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:195  query [test a_surface_of_zero_radius_is_not_an_instance] FIND ?v WHERE RefractingSurface{ n1 = 1, n2 = 1, radius = 0 m, vergence_in = 4 m^-1, vergence_out = ?v }
+  UNKNOWN  (plugin_unknown)  fails: RefractingSurface.curved
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of RefractingSurface: unsat
+    re-solve [z3, fresh solver] invariants of RefractingSurface: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:202  query [test light_that_focuses_on_the_far_plane_is_not_a_transfer] FIND ?v WHERE Transfer{ reduced = 1 m, vergence_in = -1 m^-1, vergence_out = ?v }
+  UNKNOWN  (plugin_unknown)  fails: Transfer.rectilinear
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of Transfer: unsat
+    re-solve [z3, fresh solver] invariants of Transfer: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:208  query [test a_negative_distance_is_not_a_transfer] FIND ?v WHERE Transfer{ reduced = -1 m, vergence_in = 2 m^-1, vergence_out = ?v }
+  UNKNOWN  (plugin_unknown)  fails: Transfer.forward
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of Transfer: unsat
+    re-solve [z3, fresh solver] invariants of Transfer: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:215  query [test a_diverging_beam_weakens_with_distance] FIND ?v WHERE Transfer{ reduced = 1 m, vergence_in = 1 m^-1, vergence_out = ?v }
+  PROVEN  ?v = 0.5 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of Transfer: sat
+    re-check [checker] reduced = 1, vergence_in = 1, vergence_out = 1/2: every invariant holds
+    block ?v = 0.5 1/m
+    solve [z3] invariants of Transfer minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of Transfer minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+optics.ov:221  query [test the_optics_theorems_hold] COUNTEREXAMPLE Transfer.collimated_stays
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not Transfer.collimated_stays (without the invariants): sat
+    solve [z3] invariants of Transfer and not Transfer.collimated_stays: unsat
+    re-solve [z3, fresh solver] invariants of Transfer and not Transfer.collimated_stays: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: Transfer.rectilinear, premise
+optics.ov:223  query [test the_optics_theorems_hold] COUNTEREXAMPLE SphericalMirror.source_at_focus
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] not SphericalMirror.source_at_focus (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.source_at_focus: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.source_at_focus: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:225  query [test the_optics_theorems_hold] COUNTEREXAMPLE SphericalMirror.collimated_to_focus
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not SphericalMirror.collimated_to_focus (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.collimated_to_focus: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.collimated_to_focus: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SphericalMirror.paraxial_reflection#2, premise
+optics.ov:227  query [test the_optics_theorems_hold] COUNTEREXAMPLE SphericalMirror.centre_on_itself
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] not SphericalMirror.centre_on_itself (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.centre_on_itself: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.centre_on_itself: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+optics.ov:229  query [test the_optics_theorems_hold] COUNTEREXAMPLE ThinLens.source_at_focus
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not ThinLens.source_at_focus (without the invariants): sat
+    solve [z3] invariants of ThinLens and not ThinLens.source_at_focus: unsat
+    re-solve [z3, fresh solver] invariants of ThinLens and not ThinLens.source_at_focus: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ThinLens.paraxial_thin_lens, premise
+optics.ov:231  query [test the_optics_theorems_hold] COUNTEREXAMPLE RefractingSurface.same_index
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not RefractingSurface.same_index (without the invariants): sat
+    solve [z3] invariants of RefractingSurface and not RefractingSurface.same_index: unsat
+    re-solve [z3, fresh solver] invariants of RefractingSurface and not RefractingSurface.same_index: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: RefractingSurface.curved, RefractingSurface.paraxial_refraction, premise
+check class Medium is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Medium: sat
+    re-check [checker] length = 0, index = 1, reduced = 0: every invariant holds
+check class AxialPoint is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of AxialPoint: sat
+    re-check [checker] vergence = 1, point = 1: every invariant holds
+check class Transfer is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of Transfer: sat
+    re-check [checker] reduced = 0, vergence_in = 0, vergence_out = 0: every invariant holds
+check theorem Transfer.collimated_stays
+  PROVEN  trust {kernel}
+    solve [z3] not Transfer.collimated_stays (without the invariants): sat
+    solve [z3] invariants of Transfer and not Transfer.collimated_stays: unsat
+    re-solve [z3, fresh solver] invariants of Transfer and not Transfer.collimated_stays: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: Transfer.rectilinear, premise
+check class SphericalMirror is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of SphericalMirror: sat
+    re-check [checker] index = 1, radius = 2, focal = 1, vergence_in = 0, vergence_out = -1: every invariant holds
+check theorem SphericalMirror.source_at_focus
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not SphericalMirror.source_at_focus (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.source_at_focus: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.source_at_focus: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem SphericalMirror.collimated_to_focus
+  PROVEN  trust {kernel}
+    solve [z3] not SphericalMirror.collimated_to_focus (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.collimated_to_focus: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.collimated_to_focus: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SphericalMirror.paraxial_reflection#2, premise
+check theorem SphericalMirror.centre_on_itself
+  UNPROVEN  (plugin_unknown)
+    solve [z3] not SphericalMirror.centre_on_itself (without the invariants): sat
+    solve [z3] invariants of SphericalMirror and not SphericalMirror.centre_on_itself: unsat
+    re-solve [z3, fresh solver] invariants of SphericalMirror and not SphericalMirror.centre_on_itself: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class ThinLens is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of ThinLens: sat
+    re-check [checker] index = 1, focal = 1, vergence_in = 0, vergence_out = -1: every invariant holds
+check theorem ThinLens.source_at_focus
+  PROVEN  trust {kernel}
+    solve [z3] not ThinLens.source_at_focus (without the invariants): sat
+    solve [z3] invariants of ThinLens and not ThinLens.source_at_focus: unsat
+    re-solve [z3, fresh solver] invariants of ThinLens and not ThinLens.source_at_focus: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: ThinLens.paraxial_thin_lens, premise
+check class RefractingSurface is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of RefractingSurface: sat
+    re-check [checker] n1 = 1, n2 = 1, radius = 1, vergence_in = 0, vergence_out = 0: every invariant holds
+check theorem RefractingSurface.same_index
+  PROVEN  trust {kernel}
+    solve [z3] not RefractingSurface.same_index (without the invariants): sat
+    solve [z3] invariants of RefractingSurface and not RefractingSurface.same_index: unsat
+    re-solve [z3, fresh solver] invariants of RefractingSurface and not RefractingSurface.same_index: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: RefractingSurface.curved, RefractingSurface.paraxial_refraction, premise
+13/21 expectations met
+exit 1
+=== src/openverifiers/packages/physics/oscillations.ov
+oscillations.ov:29  query [test the_energy_method_gives_the_frequency] FIND ?w WHERE SmallOscillation{ inertia = 2 kg*m^2, stiffness = 8 N*m, omega = ?w, amplitude = 0.1 }
+  PROVEN  ?w = 2 Hz  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of SmallOscillation: sat
+    re-check [checker] inertia = 2, stiffness = 8, omega = 2, amplitude = 1/10, release_energy = 1/25, centre_energy = 1/25: every invariant holds
+    block ?w = 2 Hz
+    solve [z3] invariants of SmallOscillation minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of SmallOscillation minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+oscillations.ov:32  query [test the_energy_method_gives_the_frequency] COUNTEREXAMPLE SmallOscillation.frequency
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not SmallOscillation.frequency (without the invariants): sat
+    solve [z3] invariants of SmallOscillation and not SmallOscillation.frequency: unsat
+    re-solve [z3, fresh solver] invariants of SmallOscillation and not SmallOscillation.frequency: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SmallOscillation.at_centre, SmallOscillation.at_release, SmallOscillation.energy_conservation, SmallOscillation.positive#3, SmallOscillation.positive#4
+oscillations.ov:38  query [test energy_is_not_created] FIND ?w WHERE SmallOscillation{ inertia = 2 kg*m^2, stiffness = 8 N*m, omega = ?w, amplitude = 0.1, release_energy = 0.04 J, centre_energy = 0.05 J }
+  UNKNOWN  (plugin_unknown)  fails: SmallOscillation.energy_conservation
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of SmallOscillation: unsat
+    re-solve [z3, fresh solver] invariants of SmallOscillation: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+check class SmallOscillation is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of SmallOscillation: sat
+    re-check [checker] inertia = 1, stiffness = 1, omega = 1, amplitude = 2, release_energy = 2, centre_energy = 2: every invariant holds
+check theorem SmallOscillation.frequency
+  PROVEN  trust {kernel}
+    solve [z3] not SmallOscillation.frequency (without the invariants): sat
+    solve [z3] invariants of SmallOscillation and not SmallOscillation.frequency: unsat
+    re-solve [z3, fresh solver] invariants of SmallOscillation and not SmallOscillation.frequency: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: SmallOscillation.at_centre, SmallOscillation.at_release, SmallOscillation.energy_conservation, SmallOscillation.positive#3, SmallOscillation.positive#4
+2/3 expectations met
+exit 1
+=== src/openverifiers/packages/physics/quantum.ov
+check class MatterWave is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of MatterWave: sat
+    re-check [checker] h = 1, p = 1, wavelength = 1: every invariant holds
+check class SlowParticle is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of SlowParticle: sat
+    re-check [checker] h = 2, p = 2, wavelength = 1, m = 1, energy = 2: every invariant holds
+check class BohrOrbit is consistent
+  PROVEN  trust {kernel}
+    solve [z3] invariants of BohrOrbit: sat
+    re-check [checker] h = 221069929750889/35184372088832, p = 1, wavelength = 221069929750889/35184372088832, n = 2, Z = 2, a0 = 1, r = 2, m = 1, k = 1, e = 1, hbar = 1: fails BohrOrbit.reduced_planck, BohrOrbit.angular_momentum
+    lift the model into Q(pi) [untrusted search]
+    re-check [checker] h = 2π, p = 1, wavelength = 2π, n = 2, Z = 2, a0 = 1, r = 2, m = 1, k = 1, e = 1, hbar = 1: every invariant holds
+check theorem BohrOrbit.orbit_radius
+  PROVEN  trust {kernel}
+    solve [z3] not BohrOrbit.orbit_radius (without the invariants): sat
+    solve [z3] invariants of BohrOrbit and not BohrOrbit.orbit_radius: unsat
+    re-solve [z3, fresh solver] invariants of BohrOrbit and not BohrOrbit.orbit_radius: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: BohrOrbit.angular_momentum, BohrOrbit.bohr_radius, BohrOrbit.constants_positive, BohrOrbit.constants_positive#2, BohrOrbit.constants_positive#3, BohrOrbit.coulomb_centripetal, BohrOrbit.reduced_planck, MatterWave.de_broglie, MatterWave.positive#2
+check theorem BohrOrbit.standing_wave
+  PROVEN  trust {kernel}
+    solve [z3] not BohrOrbit.standing_wave (without the invariants): sat
+    solve [z3] invariants of BohrOrbit and not BohrOrbit.standing_wave: unsat
+    re-solve [z3, fresh solver] invariants of BohrOrbit and not BohrOrbit.standing_wave: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: BohrOrbit.angular_momentum, MatterWave.de_broglie, MatterWave.positive
+exit 0
+=== src/openverifiers/packages/physics/rolling.ov
+rolling.ov:30  query [test a_rolling_disk_carries_half_again_its_translational_energy] FIND ?e WHERE RollingDisk{ m = 2 kg, r = 10 cm, speed = 2 m/s, kinetic = ?e }
+  PROVEN  ?e = 6 J  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of RollingDisk: sat
+    re-check [checker] m = 2, r = 1/10, inertia = 1/100, speed = 2, spin = 20, kinetic = 6: every invariant holds
+    block ?e = 6 J
+    solve [z3] invariants of RollingDisk minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of RollingDisk minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+rolling.ov:32  query [test a_rolling_disk_carries_half_again_its_translational_energy] COUNTEREXAMPLE RollingDisk.rolling_energy
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not RollingDisk.rolling_energy (without the invariants): sat
+    solve [z3] invariants of RollingDisk and not RollingDisk.rolling_energy: unsat
+    re-solve [z3, fresh solver] invariants of RollingDisk and not RollingDisk.rolling_energy: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: RollingDisk.kinetic_energy, RollingDisk.rolling, RollingDisk.uniform_disk
+rolling.ov:38  query [test a_spin_that_slips_is_not_rolling] FIND ?e WHERE RollingDisk{ m = 2 kg, r = 10 cm, speed = 2 m/s, spin = 30 s^-1, kinetic = ?e }
+  UNKNOWN  (plugin_unknown)  fails: RollingDisk.rolling
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of RollingDisk: unsat
+    re-solve [z3, fresh solver] invariants of RollingDisk: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+check class RollingDisk is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of RollingDisk: sat
+    re-check [checker] m = 1, r = 2, inertia = 2, speed = 0, spin = 0, kinetic = 0: every invariant holds
+check theorem RollingDisk.rolling_energy
+  PROVEN  trust {kernel}
+    solve [z3] not RollingDisk.rolling_energy (without the invariants): sat
+    solve [z3] invariants of RollingDisk and not RollingDisk.rolling_energy: unsat
+    re-solve [z3, fresh solver] invariants of RollingDisk and not RollingDisk.rolling_energy: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: RollingDisk.kinetic_energy, RollingDisk.rolling, RollingDisk.uniform_disk
+2/3 expectations met
+exit 1
+=== src/openverifiers/packages/physics/rotation.ov
+check class AngularOscillator is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of AngularOscillator: sat
+    re-check [checker] inertia = 1, kappa = 1, omega = 1: every invariant holds
+check class TorsionMotion is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of TorsionMotion: sat
+    re-check [checker] inertia = 1, kappa = 1, omega = 1, amplitude = 1, t = 0: every invariant holds
+check theorem TorsionMotion.small_oscillation
+  PROVEN  trust {kernel}
+    solve [z3] not TorsionMotion.small_oscillation (without the invariants): sat
+    solve [z3] invariants of TorsionMotion and not TorsionMotion.small_oscillation: unsat
+    re-solve [z3, fresh solver] invariants of TorsionMotion and not TorsionMotion.small_oscillation: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: TorsionMotion.amplitude_positive, TorsionMotion.newton_rotation_at_release
+exit 0
+=== src/openverifiers/packages/physics/thermal.ov
+check class BlackGap is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of BlackGap: sat
+    re-check [checker] sigma = 1, hot = 0, cold = 0, emit_hot = 0, emit_cold = 0, flux = 0: every invariant holds
+check theorem BlackGap.net_flux
+  PROVEN  trust {kernel}
+    solve [z3] not BlackGap.net_flux (without the invariants): sat
+    solve [z3] invariants of BlackGap and not BlackGap.net_flux: unsat
+    re-solve [z3, fresh solver] invariants of BlackGap and not BlackGap.net_flux: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: BlackGap.net_transfer, BlackGap.stefan_boltzmann_cold, BlackGap.stefan_boltzmann_hot
+exit 0
+=== src/openverifiers/packages/physics/waves.ov
+waves.ov:73  query [test the_wave_speed_on_a_string] FIND ?v WHERE StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1, speed = ?v }
+  PROVEN  ?v = 20 m/s  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringWave: sat
+    re-check [checker] mu = 1/100, tension = 4, omega = 40, speed = 20, k = 2: every invariant holds
+    block ?v = 20 m/s
+    solve [z3] invariants of StringWave minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringWave minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:79  query [test a_wavenumber_that_does_not_fit_the_speed_is_refused] FIND ?v WHERE StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1, speed = ?v, k = 3 m^-1 }
+  UNKNOWN  (plugin_unknown)  fails: StringWave.string_speed, StringWave.harmonic
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of StringWave: unsat
+    re-solve [z3, fresh solver] invariants of StringWave: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+waves.ov:88  query [test into_a_four_times_denser_string_the_reflection_is_inverted] FIND ?r WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, reflected_amplitude = ?r }
+  PROVEN  ?r = -0.01 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringJunction: sat
+    re-check [checker] incident = (1/100, 4, 40, 20, 2), beyond = (1/25, 4, 40, 10, 4), amplitude_in = 3/100, reflection = -1/3, transmission = 2/3, reflected_amplitude = -1/100, reflected_wavenumber = -2, transmitted_amplitude = 1/50, transmitted_wavenumber = 4: every invariant holds
+    block ?r = -0.01 m
+    solve [z3] invariants of StringJunction minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:92  query [test into_a_four_times_denser_string_the_reflection_is_inverted] FIND ?a WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, transmitted_amplitude = ?a }
+  PROVEN  ?a = 0.02 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringJunction: sat
+    re-check [checker] incident = (1/100, 4, 40, 20, 2), beyond = (1/25, 4, 40, 10, 4), amplitude_in = 3/100, reflection = -1/3, transmission = 2/3, reflected_amplitude = -1/100, reflected_wavenumber = -2, transmitted_amplitude = 1/50, transmitted_wavenumber = 4: every invariant holds
+    block ?a = 0.02 m
+    solve [z3] invariants of StringJunction minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:96  query [test into_a_four_times_denser_string_the_reflection_is_inverted] FIND ?q WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, transmitted_wavenumber = ?q }
+  PROVEN  ?q = 4 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringJunction: sat
+    re-check [checker] incident = (1/100, 4, 40, 20, 2), beyond = (1/25, 4, 40, 10, 4), amplitude_in = 3/100, reflection = -1/3, transmission = 2/3, reflected_amplitude = -1/100, reflected_wavenumber = -2, transmitted_amplitude = 1/50, transmitted_wavenumber = 4: every invariant holds
+    block ?q = 4 1/m
+    solve [z3] invariants of StringJunction minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:104  query [test into_a_lighter_string_the_reflection_is_upright] FIND ?r WHERE StringJunction{ incident = StringWave{ mu = 0.04 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.01 kg/m }, amplitude_in = 3 cm, reflected_amplitude = ?r }
+  PROVEN  ?r = 0.01 m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringJunction: sat
+    re-check [checker] incident = (1/25, 4, 40, 10, 4), beyond = (1/100, 4, 40, 20, 2), amplitude_in = 3/100, reflection = 1/3, transmission = 4/3, reflected_amplitude = 1/100, reflected_wavenumber = -4, transmitted_amplitude = 1/25, transmitted_wavenumber = 2: every invariant holds
+    block ?r = 0.01 m
+    solve [z3] invariants of StringJunction minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:112  query [test the_reflected_wave_runs_back] FIND ?q WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m }, amplitude_in = 3 cm, reflected_wavenumber = ?q }
+  PROVEN  ?q = -2 1/m  trust {kernel}  (more solutions exist)
+  expect: ok
+    solve [z3] invariants of StringJunction: sat
+    re-check [checker] incident = (1/100, 4, 40, 20, 2), beyond = (1/25, 4, 40, 10, 4), amplitude_in = 3/100, reflection = -1/3, transmission = 2/3, reflected_amplitude = -1/100, reflected_wavenumber = -2, transmitted_amplitude = 1/50, transmitted_wavenumber = 4: every invariant holds
+    block ?q = -2 1/m
+    solve [z3] invariants of StringJunction minus 1 found: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction minus 1 found: unsat
+    strict: completeness of the list rests on z3 unsat; not claimed
+waves.ov:120  query [test joined_strings_cannot_have_different_frequencies] FIND ?r WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m, omega = 20 s^-1 }, amplitude_in = 3 cm, reflection = ?r }
+  UNKNOWN  (plugin_unknown)  fails: StringJunction.one_frequency
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of StringJunction: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+waves.ov:128  query [test joined_strings_cannot_have_different_tensions] FIND ?r WHERE StringJunction{ incident = StringWave{ mu = 0.01 kg/m, tension = 4 N, omega = 40 s^-1 }, beyond = StringWave{ mu = 0.04 kg/m, tension = 9 N }, amplitude_in = 3 cm, reflection = ?r }
+  UNKNOWN  (plugin_unknown)  fails: StringJunction.one_tension
+  expect: FAILED (got verdict UNKNOWN)
+    solve [z3] invariants of StringJunction: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction: unsat
+    re-solve [z3, fresh solver] the core alone: unsat
+    strict: REFUTED rests on an unchecked z3 unsat, so UNKNOWN
+waves.ov:136  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringWave.dispersion
+  PROVEN  trust {kernel}
+  expect: ok
+    solve [z3] not StringWave.dispersion (without the invariants): sat
+    solve [z3] invariants of StringWave and not StringWave.dispersion: unsat
+    re-solve [z3, fresh solver] invariants of StringWave and not StringWave.dispersion: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringWave.harmonic, StringWave.string_speed
+waves.ov:138  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringJunction.reflection_ratio
+  PROVEN  trust {kernel}
+  expect: ok
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    solve [z3] not StringJunction.reflection_ratio (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.reflection_ratio: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.reflection_ratio: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringJunction.continuity, StringJunction.massless_junction
+waves.ov:140  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringJunction.transmission_ratio
+  PROVEN  trust {kernel}
+  expect: ok
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    solve [z3] not StringJunction.transmission_ratio (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.transmission_ratio: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.transmission_ratio: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringJunction.continuity, StringJunction.massless_junction
+waves.ov:142  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringJunction.inverted_into_denser
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.inverted_into_denser (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.inverted_into_denser: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.inverted_into_denser: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+waves.ov:144  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringJunction.upright_into_rarer
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.upright_into_rarer (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.upright_into_rarer: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.upright_into_rarer: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+waves.ov:146  query [test the_waves_theorems_hold] COUNTEREXAMPLE StringJunction.transmitted_upright
+  UNKNOWN  (plugin_unknown)
+  expect: FAILED (got verdict UNKNOWN)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.transmitted_upright (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.transmitted_upright: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.transmitted_upright: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check class StringWave is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of StringWave: sat
+    re-check [checker] mu = 1, tension = 1, omega = 1, speed = 1, k = 1: every invariant holds
+check theorem StringWave.dispersion
+  PROVEN  trust {kernel}
+    solve [z3] not StringWave.dispersion (without the invariants): sat
+    solve [z3] invariants of StringWave and not StringWave.dispersion: unsat
+    re-solve [z3, fresh solver] invariants of StringWave and not StringWave.dispersion: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringWave.harmonic, StringWave.string_speed
+check class StringJunction is consistent
+  PROVEN  trust {kernel}
+    solve [small-scope [-4, 4]] invariants of StringJunction: sat
+    re-check [checker] incident = (1, 1, 1, 1, 1), beyond = (1, 1, 1, 1, 1), amplitude_in = 1, reflection = 0, transmission = 1, reflected_amplitude = 0, reflected_wavenumber = -1, transmitted_amplitude = 1, transmitted_wavenumber = 1: every invariant holds
+check theorem StringJunction.reflection_ratio
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    solve [z3] not StringJunction.reflection_ratio (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.reflection_ratio: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.reflection_ratio: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringJunction.continuity, StringJunction.massless_junction
+check theorem StringJunction.transmission_ratio
+  PROVEN  trust {kernel}
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    solve [z3] not StringJunction.transmission_ratio (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.transmission_ratio: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.transmission_ratio: unsat
+    certificate [kernel: raw/certificate.py]: exact normal form of multiplier * (lhs - rhs) - ideal part - squares is 0; hypotheses used: StringJunction.continuity, lemma:StringJunction.reflection_ratio
+check theorem StringJunction.inverted_into_denser
+  UNPROVEN  (plugin_unknown)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.inverted_into_denser (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.inverted_into_denser: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.inverted_into_denser: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem StringJunction.upright_into_rarer
+  UNPROVEN  (plugin_unknown)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.upright_into_rarer (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.upright_into_rarer: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.upright_into_rarer: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+check theorem StringJunction.transmitted_upright
+  UNPROVEN  (plugin_unknown)
+    symmetry: every constraint is invariant under shifting G2_incident_mu, G8_beyond_mu together, so G2_incident_mu = 0
+    symmetry: every constraint is invariant under shifting G3_incident_tension, G9_beyond_tension together, so G3_incident_tension = 0
+    symmetry: every constraint is invariant under shifting G4_incident_omega, G10_beyond_omega together, so G4_incident_omega = 0
+    symmetry: every constraint is invariant under shifting G5_incident_speed, G11_beyond_speed together, so G5_incident_speed = 0
+    symmetry: every constraint is invariant under shifting G6_incident_k, G12_beyond_k together, so G6_incident_k = 0
+    solve [z3] not StringJunction.transmitted_upright (without the invariants): sat
+    solve [z3] invariants of StringJunction and not StringJunction.transmitted_upright: unsat
+    re-solve [z3, fresh solver] invariants of StringJunction and not StringJunction.transmitted_upright: unsat
+    strict: PROVEN rests on an unchecked z3 unsat, so UNKNOWN
+9/15 expectations met
+exit 1

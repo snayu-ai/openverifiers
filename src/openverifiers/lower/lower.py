@@ -56,7 +56,18 @@ from ..raw.program import (
     World,
     validate,
 )
-from ..raw.terms import Compound, Num, Str, Sym, Term, Var, is_ground, order_key, variables
+from ..raw.terms import (
+    Compound,
+    Num,
+    Str,
+    Sym,
+    Term,
+    Var,
+    is_ground,
+    order_key,
+    substitute,
+    variables,
+)
 from ..state.load import StateError
 from ..state.load import facts as load_state
 
@@ -454,6 +465,7 @@ def _body_eq(lit: A.Cmp, cx: _Ctx, out: list[Literal]) -> None:
             solved = _solve(lhs, rhs, Var(x))
             if solved is not None:
                 cx.emit(out, Assign(Var(x), solved))
+                out.append(Compare("=", left, right))   # T0: see _solve
                 return
     raise _Fail("E402", "cannot solve this equation: "
                 f"{', '.join(sorted(v.removeprefix('V_') for v in free))} unknown", lit.span,
@@ -467,7 +479,14 @@ def _count(t: Term, x: Var) -> int:
 
 
 def _solve(lhs: Term, rhs: Term, x: Var) -> Term | None:
-    """Solve ``lhs = rhs`` for x when x occurs once in lhs, under + - * / and negation."""
+    """Solve ``lhs = rhs`` for x when x occurs once in lhs, under + - * / and negation.
+
+    The inversions drop side conditions: ``x / o = r`` gives ``x = r * o``, which has a
+    value when ``o = 0`` although ``x / 0`` has none, and ``o / x = r`` gives ``x = o / r``,
+    which is 0 when ``o = 0``. So every caller follows the assignment with the original
+    equation as a comparison (exact, with partial ``/``): a solved value counts only if it
+    satisfies the equation as written (backlog T0, KNOWN_LIMITATIONS).
+    """
     if _count(lhs, x) != 1 or _count(rhs, x) != 0:
         return None
     while lhs != x:
@@ -543,7 +562,41 @@ def contradiction(lit: A.FactLit, cx: _Ctx) -> list[list[Literal]]:
                 return alts
     out = []
     _body_lit(A.Cmp(NEGATE[lit.op], lit.left, lit.right, lit.span), cx, out)
-    return [out]
+    return [out, *_undefined(lit, cx)]
+
+
+def _undefined(lit: A.Cmp, cx: _Ctx) -> list[list[Literal]]:
+    """Premise lists, each deriving that a term of ``lit`` has no value, so ``lit`` is false.
+
+    The negated comparison alone misses this: it is false too when a term has no value,
+    so a candidate making a divisor 0 was never eliminated (backlog T0). Covers ``/`` by
+    zero and ``0 ^ negative``. ``d * 0 = d`` holds exactly when d is 0, in any unit.
+    """
+    pre: list[Literal] = []
+    terms = (term(lit.left, cx, False), term(lit.right, cx, False))
+    cx.flush(pre)
+    alts: list[list[Literal]] = []
+
+    def zero(d: Term) -> Compare:
+        return Compare("=", Compound("*", (d, Num(Fraction(0)))), d)
+
+    def walk(t: Term) -> None:
+        if not isinstance(t, Compound):
+            return
+        for a in t.args:
+            walk(a)
+        if t.functor not in ("/", "^") or len(t.args) != 2:
+            return
+        d, y = t.args
+        if t.functor == "/":
+            d = y
+        if is_ground(d) and eval_term(zero(d).left, {}) != d:
+            return
+        alts.append([*pre, zero(d)] + ([Compare("<", y, Num(Fraction(0)))]
+                                        if t.functor == "^" else []))
+    for t in terms:
+        walk(t)
+    return alts
 
 
 def _arrow_call(lit: A.Arrow) -> A.Call:
@@ -713,6 +766,8 @@ class _Lowering:
                 continue
             val = _value(solved, cx, h.span)
             cx.flush(out)
+            s = {v.name: val}
+            out.append(Compare("=", substitute(left, s), substitute(right, s)))  # T0: see _solve
             head = Atom(atom.pred, (*atom.args[:-1], val))
             res.append((head, out, f"#{_slot_label(found['expr'])}" if count[0] > 1 else ""))
         if not res:
