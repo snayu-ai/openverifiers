@@ -1,0 +1,11 @@
+{
+  "orders": {
+    "order_1001": { "charge": "ch_1001", "paid_cents": 60000, "refunded_cents": 0, "age_days": 12, "currency": "usd" },
+    "order_1042": { "charge": "ch_1042", "paid_cents": 60000, "refunded_cents": 0, "age_days": 9, "currency": "usd" },
+    "order_1043": { "charge": "ch_1043", "paid_cents": 60000, "refunded_cents": 0, "age_days": 5, "currency": "usd", "dispute_open": true },
+    "order_1044": { "charge": "ch_1044", "paid_cents": 60000, "refunded_cents": 0, "age_days": 5, "currency": "usd" },
+    "order_1045": { "charge": "ch_1045", "paid_cents": 60000, "refunded_cents": 0, "age_days": 45, "currency": "usd" },
+    "order_1046": { "charge": "ch_1046", "paid_cents": 60000, "refunded_cents": 20000, "age_days": 3, "currency": "usd" }
+  },
+  "errors": { "order_1099": "Stripe API unreachable (503)" }
+}

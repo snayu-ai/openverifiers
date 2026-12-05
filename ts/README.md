@@ -128,3 +128,58 @@ verdict(r.model, new Atom("done", [new Sym("task_7")])); // PROVEN | REFUTED | U
 const { graph: g } = graph.answerGraph(r, new Atom("done", [new Sym("task_7")]));
 graph.bundle(g); // what the viewer plays: nodes, edges, story, timeline, layout
 ```
+
+## Guard
+
+Snayu Guard v0 (contract: [GUARD.md](GUARD.md); code: `src/guard/`). An agent asks Guard before
+it acts or before its claim counts; Guard reads facts through adapters, runs the policy on the
+Bun kernel, has the independent checker accept the trace, and answers `allow`, `block` or `hold`
+with a signed receipt. Any error, adapter failure, timeout or invalid bundle gives `hold`.
+
+Policies are `.ov` files using the predicates
+`allowed`, `forbidden`, `needs_approval`, `missing`. The examples (`refund.ov`, `done.ov`) are in
+`../drafts/policies/guard/`: customer policies are unapproved by nature, and the commit gate
+(D-025) treats any `.ov` file with a `package` outside `drafts/` as approved library. The front
+end needs a scenario to lower, so
+each policy holds an empty scenario named `policy`; Guard adds `request(A, Kind, Type)`,
+`target(A, T)`, `arg(A, Name, Value)` and `approved(A, P)` per request. The lowering is the
+Python front end, which is untrusted (backlog T0: false PROVEN answers on equation solving with
+division); policies therefore use only comparisons and arithmetic on known values, which the
+kernel evaluates and the checker re-checks.
+
+```bash
+bun src/cli.ts guard keygen --dir .snayu/signer
+bun src/cli.ts guard bundle ../drafts/policies/guard/refund.ov --name refund --version 0.1.0 --days 7 --key .snayu/signer --out bundle.json
+```
+
+A demo configuration with fixture facts (the `fixture` adapter, until the real Stripe and ledger
+adapters are registered in `src/guard/adapters.ts`) is in `test/fixtures/guard/demo/`. Copy it
+out first, since Guard writes its key and database next to the config:
+
+```bash
+cp -r test/fixtures/guard/demo /tmp/guard-demo
+SNAYU_GUARD_TOKEN=agent-secret SNAYU_GUARD_APPROVER_TOKEN=approver-secret \
+  bun src/cli.ts guard serve --config /tmp/guard-demo/guard.config.json --port 0
+```
+
+```bash
+curl -s -X POST http://127.0.0.1:PORT/v1/check -H "Authorization: Bearer agent-secret" \
+  -H "content-type: application/json" --data @/tmp/guard-demo/request-hero.json > /tmp/hero.json
+```
+
+```bash
+bun -e 'const d = await Bun.file("/tmp/hero.json").json(); await Bun.write("/tmp/receipt.json", JSON.stringify(d.receipt))'
+bun src/cli.ts receipt verify /tmp/receipt.json --bundle /tmp/guard-demo/bundle.json --key /tmp/guard-demo/.snayu/keys/ed25519.pub
+bun src/cli.ts guard check --config /tmp/guard-demo/guard.config.json /tmp/guard-demo/request-allow.json
+```
+
+Two credentials: the agent's token (`tokenEnv`) checks and reads; the approver's token
+(`approverTokenEnv`) reads and is the only one that may approve or deny (the agent's gets 403),
+so a prompt-injected agent cannot approve its own held request. `serve` refuses to start if
+either is unset or both are equal. The approver name sent with an approval is a label, not an
+identity. The console is at `http://127.0.0.1:PORT/` (enter a token to read; approving asks
+for the approver token): decisions, pending approvals with approve and deny, and each receipt
+with its facts, sources, replay and answer graph. The demo
+bundle was signed by a throwaway key and expires on 2027-01-04; rebuild it with the two commands
+above and put the new public key in `trustedKeys`. `bun test test/guard.test.ts` runs the
+decision tables, bundle and receipt checks, the HTTP API and the latency measurement.

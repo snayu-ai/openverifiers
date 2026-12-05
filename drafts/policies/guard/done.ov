@@ -1,0 +1,69 @@
+# Snayu Guard policy: "done means done" (GUARD.md sections 1 to 3).
+#
+# A claim `done` on task T with arg commit C counts only if Guard's own test run on exactly
+# C passed (tests or junit adapter) and the checkout of C was clean. Guard injects
+# request(a, kind, type), target(a, task), arg(a, name, value) and, for a commit given as
+# hex, arg(a, commit, c_<first 12 hex>), the adapters' naming. A `tests_passed` fact sent by
+# the agent arrives as `claimed_tests_passed` and proves nothing here.
+#
+# The scenario `policy` states no request facts: it only makes the front end lower the
+# package to one RawOV program (ovb guard bundle --scenario policy).
+package snayu.done @0.1
+
+type Request
+type Task
+type Commit
+type Name
+type Kind
+type Reason
+type Evidence
+type TestName
+
+entity claim: Kind
+entity done: Name
+entity commit: Name
+entity tests_failed, dirty_checkout: Reason
+entity tests_passed: Evidence
+
+predicate request(a: Request, k: Kind, n: Name) world closed
+predicate target(a: Request, task: Task) world closed
+predicate arg(a: Request, n: Name, v: Commit) world closed
+
+# Adapter facts (git, tests, junit). Closed world: unreported means absent.
+predicate dirty(c: Commit) world closed
+predicate tests_ran(c: Commit) world closed
+predicate tests_passed(c: Commit) world closed
+predicate tests_failed(c: Commit) world closed
+predicate test_case_failed(c: Commit, n: TestName) world closed
+# An agent's own report, renamed by Guard. Declared so a reader sees it is not evidence.
+predicate claimed_tests_passed(c: Commit) world closed
+
+predicate allowed(a: Request) world open
+predicate forbidden(a: Request, r: Reason) world closed
+predicate needs_approval(a: Request, r: Reason) world closed
+predicate missing(a: Request, x: Evidence) world closed
+
+predicate done_claim(a: Request, task: Task, c: Commit) world closed
+predicate test_evidence(c: Commit) world closed
+predicate failed(c: Commit) world closed
+
+axiom a_done_claim(a: Request, task: Task, c: Commit):
+  request(a, claim, done), target(a, task), arg(a, commit, c) -> done_claim(a, task, c)
+
+axiom failed_run(c: Commit): tests_failed(c) -> failed(c)
+axiom failed_case(c: Commit, n: TestName): test_case_failed(c, n) -> failed(c)
+axiom evidence_pass(c: Commit): tests_passed(c) -> test_evidence(c)
+axiom evidence_fail(c: Commit): failed(c) -> test_evidence(c)
+
+axiom allow_done(a: Request, task: Task, c: Commit):
+  done_claim(a, task, c), tests_passed(c), not failed(c), not dirty(c) -> allowed(a)
+
+axiom f_tests_failed(a: Request, task: Task, c: Commit):
+  done_claim(a, task, c), failed(c) -> forbidden(a, tests_failed)
+axiom f_dirty(a: Request, task: Task, c: Commit):
+  done_claim(a, task, c), dirty(c) -> forbidden(a, dirty_checkout)
+axiom m_tests(a: Request, task: Task, c: Commit):
+  done_claim(a, task, c), not test_evidence(c) -> missing(a, tests_passed)
+
+scenario policy uses snayu.done {
+}
