@@ -20,3 +20,4 @@ export { defaultContext, find, leaves, proof, verdict, verdictToJson, type Verdi
 export * as state from "./state.ts";
 export { DEFAULT_BUDGET, InvalidProgram, NotStratifiable, evaluate, evaluateFull, stratify, type Blocked, type Budget, type EvalOptions } from "./evaluate.ts";
 export { ask, findAll, missingFrontier, run, without, type Run } from "./engine.ts";
+export * as graph from "./graph/index.ts";

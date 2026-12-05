@@ -14,6 +14,8 @@ implementation; every result here is tested against it.
 | OVState hash and load | `state/hash`, `state/load` | `state.ts` | trusted |
 | Evaluator, stratification | `kernel/` | `evaluate.ts` | untrusted (re-checked) |
 | Engine glue: run, ask, find, without | `engine.py` | `engine.ts` | untrusted (re-checked) |
+| OVGraph: model, V1-V7, timeline, layout, story, Mermaid, SVG | `graph/model`, `timeline`, `render` | `graph/` | untrusted (drawing only) |
+| Answer graphs from a kernel run | `graph/build.rule_graph` | `graph/build.ts` | untrusted (drawing only) |
 
 **Not yet ported:** the `.ov` language front end (`lang/`), the lowering (`lower/`), the
 object layer (`objects/`, `raw/formula`, `raw/certificate`, `checker/objects`), the
@@ -39,6 +41,24 @@ reject. `bun test` then checks that:
 `uv run --project .. python scripts/corpus.py --check-ts` then runs Python's checker
 on the traces the TypeScript evaluator wrote: all 95 accepted, 89 byte-identical to
 Python's (the other 6 list the same steps in a different order).
+
+## Graphs
+
+`ovb graph` explains each answer as an OVGraph (docs/DIAGRAMS.md on the web branch): the
+question, the facts and steps of the checked proof, the checker's replay, and the
+verdict, or for UNKNOWN what is missing. `ovb view` plays the graphs in the browser with
+the same React Flow player as the Python explorer (`viewer/flow.js`, built from
+`explorer/flow` at 2d18ef9; licences in `viewer/THIRD_PARTY.txt`). `--format html` writes
+the same page as one self-contained file.
+
+Tested against Python: all 2,324 bundles in the explorer's `graphs.json` read back with
+identical nodes, edges, story, timeline and layout, and byte-identical SVG and Mermaid.
+Kernel answer graphs for every atom of the 95 corpus scenarios (5,566 graphs, all four
+verdicts) pass the validity rules V1-V7, the timeline rules T1-T5, and V8 (the full view
+holds exactly the checked proof's steps).
+
+Without the `.ov` front end, labels are kernel atoms (`ov.query.q11.1(...)`), not the
+question's source text, and rule headings say `rule NAME` rather than law or definition.
 
 ## Speed (MacBook, Bun 1.4, CPython 3.11, 5 December 2026)
 
@@ -80,6 +100,10 @@ uv run --project .. python scripts/ov2raw.py ../examples/chem/q11.ov > /tmp/q11.
 bun src/cli.ts run /tmp/q11.json
 ```
 
+```bash
+bun src/cli.ts view /tmp/q11.json
+```
+
 `examples/todo.ts` embeds the library ("done means done": a task is done only when its
 tests passed and it was merged). `scripts/ov2raw.py` turns any `.ov` file into the
 RawOV program JSON the Bun CLI reads, using the Python front end until it is ported.
@@ -93,10 +117,14 @@ bun install
 bun test
 bun src/cli.ts run PROGRAM.json [--query ATOM_JSON] [--trace]
 bun src/cli.ts check PROGRAM.json TRACE.jsonl
+bun src/cli.ts graph PROGRAM.json [--query ATOM_JSON]... [--format json|mermaid|svg|story|html] [--full]
+bun src/cli.ts view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]
 ```
 
 ```ts
-import { programFromJson, run, verdict, Atom, Sym } from "openverifiers";
+import { programFromJson, run, verdict, graph, Atom, Sym } from "openverifiers";
 const r = run(programFromJson(json));
 verdict(r.model, new Atom("done", [new Sym("task_7")])); // PROVEN | REFUTED | UNKNOWN | INCONSISTENT
+const { graph: g } = graph.answerGraph(r, new Atom("done", [new Sym("task_7")]));
+graph.bundle(g); // what the viewer plays: nodes, edges, story, timeline, layout
 ```
