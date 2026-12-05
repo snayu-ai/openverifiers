@@ -1,0 +1,1 @@
+{"total_count":3,"check_runs":[{"id":1,"name":"build","status":"completed","conclusion":"failure"},{"id":5,"name":"build","status":"completed","conclusion":"success"},{"id":2,"name":"lint","status":"completed","conclusion":"neutral"},{"id":3,"name":"e2e","status":"completed","conclusion":"skipped"}]}

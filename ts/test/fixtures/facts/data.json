@@ -1,0 +1,3 @@
+{"env":"prod","deploy":{"id":"d-1","approved_by":"maria","replicas":3,"load":0.75},
+ "items":[{"sku":"A1","qty":2,"name":"Blue widget"},{"sku":"B2","qty":5,"name":"x"},{"sku":"C3","qty":"n/a","name":"y"}],
+ "a/b":{"m~n":7}}

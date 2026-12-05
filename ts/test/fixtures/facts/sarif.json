@@ -1,0 +1,6 @@
+{"version":"2.1.0","runs":[
+ {"tool":{"driver":{"name":"ESLint Scan","rules":[{"id":"no-eval","defaultConfiguration":{"level":"error"}}]}},
+  "results":[{"ruleId":"semi","message":{"text":"m"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/a.js"},"region":{"startLine":12}}}]},
+             {"ruleIndex":0,"message":{"text":"m"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/b.js"},"region":{"startLine":3}}}]}]},
+ {"tool":{"driver":{"name":"cleanTool"}},"results":[{"ruleId":"x","level":"note","message":{"text":"m"}}]},
+ {"tool":{"driver":{"name":"empty"}}}]}

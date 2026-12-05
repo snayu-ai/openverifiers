@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toKernelFact } from "../src/facts/kernel.ts";
 import type { AdapterResult, FactRecord } from "../src/facts/types.ts";
-import { builtinAdapters, gitAdapter, junitAdapter, ledgerAdapter, stripeAdapter, testsAdapter } from "../src/facts/index.ts";
+import { builtinAdapters, gitAdapter, githubAdapter, httpAdapter, jsonAdapter, junitAdapter, ledgerAdapter, sarifAdapter, stripeAdapter, testsAdapter } from "../src/facts/index.ts";
 
 const FIX = join(import.meta.dir, "fixtures", "facts");
 const NOW = "2026-12-05T10:00:00.000Z";
@@ -183,5 +183,140 @@ describe("stripe", () => {
     bad(await stripeAdapter.collect({ order: "o", fixture: join(FIX, "stripe-two.json") }));
     bad(await stripeAdapter.collect({ order: "other", fixture: join(FIX, "stripe-charge.json") }));
     bad(await stripeAdapter.collect({ order: "o", fixture: join(FIX, "nope.json") }));
+  });
+});
+
+describe("github", () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  test("all checks passed (latest run per name wins)", async () => {
+    const fs = ok(await githubAdapter.collect({ repo: "o/n", sha, fixture: join(FIX, "github-pass.json"), now: NOW }), "github");
+    expect(show(fs)).toEqual(['ci_passed(c_0123456789ab,"build")', 'ci_passed(c_0123456789ab,"e2e")', 'ci_passed(c_0123456789ab,"lint")', "ci_all_passed(c_0123456789ab)"]);
+  });
+  test("pending and failed, no ci_all_passed", async () => {
+    const fs = ok(await githubAdapter.collect({ repo: "o/n", sha, fixture: join(FIX, "github-mixed.json"), now: NOW }), "github");
+    expect(show(fs)).toEqual(['ci_passed(c_0123456789ab,"build")', 'ci_pending(c_0123456789ab,"deploy")', 'ci_failed(c_0123456789ab,"lint")']);
+  });
+  test("truncated answer, bad inputs, missing fixture", async () => {
+    bad(await githubAdapter.collect({ repo: "o/n", sha, fixture: join(FIX, "github-truncated.json") }));
+    bad(await githubAdapter.collect({ repo: "o n; rm", sha, fixture: join(FIX, "github-pass.json") }));
+    bad(await githubAdapter.collect({ repo: "o/n", sha: "abc", fixture: join(FIX, "github-pass.json") }));
+    bad(await githubAdapter.collect({ repo: "o/n", sha, fixture: join(FIX, "nope.json") }));
+  });
+});
+
+describe("sarif", () => {
+  const commit = "abcdef012345abcdef";
+  test("findings, default level, rule default level, clean runs", async () => {
+    const fs = ok(await sarifAdapter.collect({ file: join(FIX, "sarif.json"), commit, now: NOW }), "sarif");
+    expect(show(fs)).toEqual([
+      'finding(c_abcdef012345,"semi","src/a.js",12,warning)',
+      'finding(c_abcdef012345,"no-eval","src/b.js",3,error)',
+      'finding(c_abcdef012345,"x","(unknown)",0,note)',
+      "sarif_clean(c_abcdef012345,cleantool)",
+      "sarif_clean(c_abcdef012345,empty)",
+    ]);
+  });
+  test("not SARIF 2.1.0, missing file, bad commit", async () => {
+    bad(await sarifAdapter.collect({ file: join(FIX, "sarif-bad.json"), commit }));
+    bad(await sarifAdapter.collect({ file: join(FIX, "nope.json"), commit }));
+    bad(await sarifAdapter.collect({ file: join(FIX, "sarif.json"), commit: "zz" }));
+  });
+});
+
+describe("http", () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req) {
+      const p = new URL(req.url).pathname;
+      if (p === "/ok") return new Response("<h1>Welcome</h1> build 42");
+      if (p === "/moved") return Response.redirect("/ok", 302);
+      if (p === "/slow") return new Promise((r) => setTimeout(() => r(new Response("late")), 3000));
+      return new Response("missing", { status: 404 });
+    },
+  });
+  afterAll(() => server.stop(true));
+  const base = `http://127.0.0.1:${server.port}`;
+  test("200 with markers", async () => {
+    const fs = ok(await httpAdapter.collect({ url: `${base}/ok`, contains: ["Welcome", "build 42", "absent"], timeoutMs: 2000, now: NOW }), "http");
+    expect(show(fs)).toEqual([`page_status("${base}/ok",200)`, `page_ok("${base}/ok")`, `page_contains("${base}/ok","Welcome")`, `page_contains("${base}/ok","build 42")`]);
+  });
+  test("404 and redirect are reported, not ok", async () => {
+    const nf = ok(await httpAdapter.collect({ url: `${base}/gone`, timeoutMs: 2000, now: NOW }), "http");
+    expect(show(nf)).toEqual([`page_status("${base}/gone",404)`]);
+    const mv = ok(await httpAdapter.collect({ url: `${base}/moved`, timeoutMs: 2000, now: NOW }), "http");
+    expect(show(mv)).toEqual([`page_status("${base}/moved",302)`]);
+  });
+  test("timeout, refused connection and bad input are retriable or rejected errors", async () => {
+    const t = bad(await httpAdapter.collect({ url: `${base}/slow`, timeoutMs: 150 }));
+    expect(t.errors[0]!.retriable).toBe(true);
+    expect(t.facts).toEqual([]);
+    const dead = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+    const deadUrl = `http://127.0.0.1:${dead.port}/`;
+    dead.stop(true);
+    expect(bad(await httpAdapter.collect({ url: deadUrl, timeoutMs: 1000 })).errors[0]!.retriable).toBe(true);
+    bad(await httpAdapter.collect({ url: "file:///etc/passwd", timeoutMs: 1000 }));
+    bad(await httpAdapter.collect({ url: "nonsense", timeoutMs: 1000 }));
+  });
+});
+
+describe("json", () => {
+  const file = join(FIX, "data.json");
+  test("root pointers, literals, forEach, escapes, typed args", async () => {
+    const fs = ok(
+      await jsonAdapter.collect({
+        file,
+        now: NOW,
+        mapping: [
+          { pred: "deploy_approved", args: ["/deploy/id", "/deploy/approved_by"] },
+          { pred: "replicas", args: [{ literal: "prod" }, "/deploy/replicas"] },
+          { pred: "load", args: ["/deploy/load"] },
+          { pred: "stock", args: ["/items/0/sku", { pointer: "/items/0/name" }, { literal: { str: "unit" } }] },
+          { pred: "qty", forEach: "/items", args: ["/sku", "/qty"] },
+          { pred: "escaped", args: ["/a~1b/m~0n"] },
+          { pred: "label", args: [{ pointer: "/env", as: "str" }] },
+          { pred: "not_deployed", args: ["/deploy/id"], neg: true },
+        ],
+      }),
+      "json",
+    );
+    expect(show(fs)).toEqual([
+      "deploy_approved(d-1,maria)",
+      "replicas(prod,3)",
+      "load(0.75)",
+      'stock(A1,"Blue widget","unit")',
+      "qty(A1,2)",
+      "qty(B2,5)",
+      'qty(C3,"n/a")',
+      "escaped(7)",
+      'label("prod")',
+      "not not_deployed(d-1)",
+    ]);
+  });
+  test("a bad element is skipped and reported; bad pointers, bad mapping, bad file", async () => {
+    const r = await jsonAdapter.collect({ file, now: NOW, mapping: [{ pred: "qty", forEach: "/items", args: ["/sku", "/qty"] }] });
+    expect(r.facts.map((f) => f.args[0])).toEqual(["A1", "B2", "C3"]);
+    const r2 = await jsonAdapter.collect({ file, now: NOW, mapping: [{ pred: "q", forEach: "/items", args: ["/sku", { pointer: "/qty", as: "int" }] }] });
+    expect(r2.facts).toHaveLength(2);
+    expect(r2.errors).toHaveLength(1);
+    bad(await jsonAdapter.collect({ file, mapping: [{ pred: "p", args: ["/missing"] }] }));
+    bad(await jsonAdapter.collect({ file, mapping: [{ pred: "p", args: ["no-slash"] }] }));
+    bad(await jsonAdapter.collect({ file, mapping: [{ pred: "bad pred", args: [] }] }));
+    bad(await jsonAdapter.collect({ file, mapping: [{ pred: "p", args: ["/deploy"] }] }));
+    bad(await jsonAdapter.collect({ file, mapping: [{ pred: "p", forEach: "/env", args: [] }] }));
+    bad(await jsonAdapter.collect({ file: join(FIX, "nope.json"), mapping: [{ pred: "p", args: [] }] }));
+    const notJson = join(scratch, "x.json");
+    writeFileSync(notJson, "{oops");
+    bad(await jsonAdapter.collect({ file: notJson, mapping: [{ pred: "p", args: [] }] }));
+  });
+});
+
+describe("registry", () => {
+  test("builtinAdapters is keyed by adapter name", () => {
+    expect(Object.keys(builtinAdapters).sort()).toEqual(["git", "github", "http", "json", "junit", "ledger", "sarif", "stripe", "tests"]);
+    for (const [k, a] of Object.entries(builtinAdapters)) {
+      expect(a.name).toBe(k);
+      expect(a.version).toBe("0.1.0");
+    }
   });
 });
