@@ -230,6 +230,29 @@ describe("Stop hook", () => {
   });
 });
 
+describe("TaskCompleted hook", () => {
+  const TC = (url: string) => ["doors", "hook", "task-completed", "--url", url, "--task-file", ".snayu/task.json"];
+  test("allow exits 0; block and Guard down exit 2 with reason on stderr; input task_id wins", async () => {
+    const { dir, head } = tempProject();
+    const input = (extra: object = {}) => JSON.stringify({ hook_event_name: "TaskCompleted", cwd: dir, ...extra });
+    const ok = stub();
+    const a = await runCli(TC(ok.url), input({ task_id: "task_99" }), dir);
+    expect(a.code).toBe(0);
+    expect(a.stdout + a.stderr).toBe("");
+    expect(ok.seen[0]!.body).toMatchObject({ kind: "claim", type: "done", target: "task_99", args: { commit: head } });
+    await runCli(TC(ok.url), input(), dir);
+    expect(ok.seen[1]!.body.target).toBe("task_7");
+    const b = stub({ decision: "block", reasons: ["tests_failed"], missing: [] });
+    const r = await runCli(TC(b.url), input(), dir);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("tests_failed");
+    const d = await runCli(TC(deadUrl()), input(), dir);
+    expect(d.code).toBe(2);
+    expect(d.stderr).toContain("Guard unreachable");
+  });
+});
+
 const PRE = (url: string, tools = "Bash,Write") => ["doors", "hook", "pretool", "--url", url, "--tools", tools];
 const preInput = (tool: string, tool_input: object) => JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, tool_input });
 

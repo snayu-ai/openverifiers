@@ -8,12 +8,13 @@
  * The bearer token comes from the environment variable SNAYU_GUARD_TOKEN, never from arguments.
  */
 
-import { pretoolHook, stopHook, type HookOptions } from "./claude-code.ts";
+import { pretoolHook, stopHook, taskCompletedHook, type HookOptions } from "./claude-code.ts";
 import { serveMcp } from "./mcp.ts";
 
 export const DOORS_USAGE = `usage: ovb doors mcp [--url URL] [--timeout-ms N]
        ovb doors hook stop [--url URL] [--task-file PATH] [--exit2] [--timeout-ms N]
        ovb doors hook pretool [--url URL] [--tools Bash,Write] [--timeout-ms N]
+       ovb doors hook task-completed [--url URL] [--task-file PATH] [--timeout-ms N]
   token: environment variable SNAYU_GUARD_TOKEN; default URL http://127.0.0.1:7341`;
 
 interface Flags {
@@ -50,10 +51,10 @@ export async function doorsMain(args: string[]): Promise<number> {
   if (sub === "hook") {
     const [which, ...flags] = rest;
     const f = parseFlags(flags);
-    if (!f || (which !== "stop" && which !== "pretool")) return usage();
+    if (!f || (which !== "stop" && which !== "pretool" && which !== "task-completed")) return usage();
     const o: HookOptions = { url: f.url, token, taskFile: f.taskFile, exit2: f.exit2, tools: f.tools, timeoutMs: f.timeoutMs };
     const raw = await Bun.stdin.text();
-    const r = which === "stop" ? await stopHook(raw, o) : await pretoolHook(raw, o);
+    const r = which === "stop" ? await stopHook(raw, o) : which === "pretool" ? await pretoolHook(raw, o) : await taskCompletedHook(raw, o);
     if (r.stdout) process.stdout.write(r.stdout);
     if (r.stderr) process.stderr.write(r.stderr);
     return r.code;

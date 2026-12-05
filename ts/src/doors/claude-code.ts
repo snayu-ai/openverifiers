@@ -176,3 +176,44 @@ export async function pretoolHook(rawInput: string, o: HookOptions): Promise<Hoo
   return pretoolOut(answer.decision === "block" ? "deny" : "ask", reason);
 }
 
+
+/**
+ * TaskCompleted hook: same claim-done question as Stop, but a refusal is exit 2 with the reason on
+ * stderr (Claude Code keeps the agent working). The task id comes from the hook input
+ * (`task_id`) when present, else from the task file; the repo from the task file, else ".".
+ */
+export async function taskCompletedHook(rawInput: string, o: HookOptions): Promise<HookResult> {
+  const input = inputOf(rawInput);
+  const base = typeof input.cwd === "string" && input.cwd ? input.cwd : process.cwd();
+  const taskFile = resolve(base, o.taskFile ?? ".snayu/task.json");
+  let task: string | undefined = typeof input.task_id === "string" && input.task_id ? input.task_id : undefined;
+  let repoRel = ".";
+  if (existsSync(taskFile)) {
+    try {
+      const t = readJsonFile(taskFile) as { task?: unknown; repo?: unknown };
+      if (task === undefined && typeof t.task === "string" && t.task) task = t.task;
+      if (typeof t.repo === "string") repoRel = t.repo;
+    } catch (e) {
+      return refuse(`Guard hook cannot read the task file: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (task === undefined) return { code: 0, stdout: "", stderr: "" };
+  let commit: string;
+  try {
+    commit = await gitHead(resolve(base, repoRel));
+  } catch (e) {
+    return refuse(`Guard hook cannot check the task: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  let answer: CheckAnswer;
+  try {
+    answer = await client(o).check({ kind: "claim", type: "done", target: task, args: { commit }, actor: "claude-code" });
+  } catch {
+    return refuse(UNREACHABLE_REASON);
+  }
+  if (answer.decision === "allow") return { code: 0, stdout: "", stderr: "" };
+  return refuse(explain(answer, `the claim that ${task} is done at commit ${commit.slice(0, 12)}`));
+}
+
+function refuse(reason: string): HookResult {
+  return { code: 2, stdout: "", stderr: reason + "\n" };
+}

@@ -8,6 +8,7 @@ Guard itself runs separately (`ovb guard serve --config guard.config.json`); see
 | Door | Event | Effect |
 |---|---|---|
 | `ovb doors hook stop` | Stop | The session cannot end while Guard does not allow the claim `done(task)` on the repo's current HEAD commit. Claude is told, in plain words, what is missing. |
+| `ovb doors hook task-completed` | TaskCompleted | Same claim-done question as Stop, when a task is being marked completed. Block or hold: reason on stderr, exit 2 (Claude keeps working). Allow: exit 0. Task id from the hook input (`task_id`) if present, else `.snayu/task.json`. Fails closed. |
 | `ovb doors hook pretool` | PreToolUse | For listed tools, asks Guard first. Block becomes `deny`, hold becomes `ask` (a person decides), allow passes silently. |
 | `ovb doors mcp` | MCP (stdio) | Tools `check_action` and `check_done` for any MCP client. |
 
