@@ -30,11 +30,12 @@ hosted product. Details: `THREAT-MODEL-GUARD.md` (threats and gaps) and `RECEIPT
 
 **Access control**
 
-- *How is the API authenticated?* One static bearer token you set in an environment variable
-  (`tokenEnv`); Guard refuses to start without it. No users, roles, SSO or MFA in v0.
-- *Can an agent approve its own request?* In v0, yes if it holds the token: approvals use the same token.
-  Keep the token out of the agent's environment where possible, or approve through a person who holds a
-  separate process. A separate approver credential is planned and listed as the top open risk.
+- *How is the API authenticated?* Two static bearer tokens you set in environment variables: the agent token
+  (`tokenEnv`) for checks and reads, and a separate approver token (`approverTokenEnv`) for approvals. Guard
+  refuses to start if either is unset or both are equal. No users, roles, SSO or MFA in v0.
+- *Can an agent approve its own request?* Not with the agent token: the approvals route answers 403. It can if
+  it also obtains the approver token, so keep that token out of the agent's environment. It is a shared secret,
+  not a per-person identity: the approver name is a free string and v0 does not tell approvers apart.
 - *Network exposure?* Loopback only; the console is served from the same local server. Do not proxy it to a
   network without adding your own authentication and TLS; Guard has no TLS in v0.
 - *Browser attacks?* Mutating routes need the bearer token, so a web page cannot use them without it; no CORS

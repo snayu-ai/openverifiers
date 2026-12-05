@@ -20,7 +20,7 @@ payment worker) decides whether to obey. That one fact drives most of the rankin
 |---|---|---|
 | A1 | The policy bundle (program, manifest, signature) | it is the rule set; whoever edits it decides every answer |
 | A2 | Bundle signing key and Guard receipt key (`keyDir`) | forge a bundle or a receipt |
-| A3 | The bearer token (`tokenEnv`) | the only authentication on the API |
+| A3 | The agent bearer token (`tokenEnv`) and the approver token (`approverTokenEnv`) | authentication on the API; the approver token releases held actions |
 | A4 | The decision log, receipts, approvals (`guard.db`) | the audit trail Snayu sells (G3) |
 | A5 | The facts' source systems (ledger, git, CI, Stripe) | evidence is only as good as these |
 | A6 | Adapter code and configuration (commands, paths) | adapters run commands, e.g. `bun test` |
@@ -68,19 +68,22 @@ test names) and hashes; share them as sensitive.
 Risk = likelihood x damage for a v0 deployment where an LLM agent is the caller. Each row: threat,
 v0 mitigation **[contract]**, gap, test or next step.
 
-### R1 (critical): the agent holds the same token as the approver
+### R1 (critical, mitigated in v0 by a separate approver token): the agent holds the approver's credential
 
-- **Threat.** One bearer token guards `POST /v1/check` and `POST /v1/approvals/:id` **[contract:
-  "bearer token required"; no second role]**. A prompt-injected agent calls the approvals route itself:
-  check (get `hold`, `approvalId`), approve as "maria", check again, `allow`. Human approval is then
-  decoration.
-- **v0 mitigation.** None in the contract. The console is local, the approver "is a person", but nothing
-  separates the two credentials.
-- **Gap.** Missing role separation. Needed: a separate approver token or channel the agent never holds
-  (a different env var, not in the agent's environment), and approver identity bound to the credential, not
-  to the free string `"approver": "maria"` in the body.
-- **Test.** `test.todo` in the suite (the contract specifies no separate credential, so the safe outcome
-  cannot be asserted yet). A same-token self-approval test is written as a positive control.
+- **Threat.** If one bearer token guarded both `POST /v1/check` and `POST /v1/approvals/:id`, a
+  prompt-injected agent could check (get `hold`, `approvalId`), approve as "maria", check again and get
+  `allow`. Human approval would be decoration.
+- **v0 mitigation [contract change].** The config names two variables: `tokenEnv` (the agent's token) and
+  `approverTokenEnv` (default `SNAYU_GUARD_APPROVER_TOKEN`). `POST /v1/approvals/:id` requires the approver
+  token and rejects the agent token with 403; `serve` refuses to start if either is unset or both are equal.
+  **[test]** agent token gets 403 and the request stays held; approver token does not work on `/v1/check`;
+  neither token appears in any answer; startup is refused for unset, empty and equal tokens.
+- **Residual gap.** The approver token is still a shared secret, not a per-person identity: `approver`
+  ("maria") is a free string, anyone holding the token can approve as anyone, and there is no
+  separation of duties (the requester's operator can approve their own request). It only protects if the
+  approver token is kept out of the agent's environment and process tree (same Unix user can read it from
+  the server's environment on some systems, a shell history, a `.env` the agent can read). Needed later:
+  per-approver credentials or signatures, approver identity bound to the credential, expiry, notification.
 
 ### R2 (critical): the agent can write to the source system
 
@@ -183,7 +186,7 @@ v0 mitigation **[contract]**, gap, test or next step.
 - **v0 mitigation.** Required at startup (refuses to run without it); 127.0.0.1 only. **[test]** 401 for none,
   wrong, wrong scheme, query string token.
 - **Gap.** Timing-safe comparison, minimum length, rotation, per-agent tokens and rate limiting after failed
-  attempts are not in the contract; no audit of failed attempts is promised. A token with the agent is also R1.
+  attempts are not in the contract; no audit of failed attempts is promised. The agent token alone cannot approve (R1).
   Any local process of the same user can read `/proc`-like environment or the process list; macOS `ps` hides
   other users' environment, not the same user's.
 
@@ -282,7 +285,7 @@ v0 mitigation **[contract]**, gap, test or next step.
   **[contract]**. **[test]** unknown id gives 404, no token gives 401 and leaves it pending, concurrent votes
   settle on one outcome that later votes cannot flip, an approved request does not cover a different target,
   args or actor.
-- **Gap.** Approver authentication (R1), an approval ledger signed by the approver, separation of duties
+- **Gap.** Per-person approver authentication (R1 residual), an approval ledger signed by the approver, separation of duties
   (the requester cannot approve their own request), an expiry, notification of the approver.
 
 ### R16 (lower): supply chain, configuration and local filesystem
@@ -297,7 +300,7 @@ v0 mitigation **[contract]**, gap, test or next step.
 
 | rank | threat | v0 status |
 |---|---|---|
-| R1 | agent holds the approver's token | **open** (design gap) |
+| R1 | agent holds the approver's token | mitigated by a separate approver token; shared secret, no per-person identity |
 | R2 | agent writes to the source system | **open** (documented limit) |
 | R3 | decision not enforced at the point of action | **open** (by design) |
 | R4 | policy author mistakes, LLM-drafted policies | partly mitigated (fail closed), no linter |
