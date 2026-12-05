@@ -1,0 +1,7 @@
+{
+  "runs": {
+    "aaaaaaaaaaaa1111111111111111111111111111": { "result": "passed", "dirty": false },
+    "bbbbbbbbbbbb2222222222222222222222222222": { "result": "failed", "dirty": false, "failed_cases": ["checkout refunds twice"] },
+    "dddddddddddd4444444444444444444444444444": { "result": "passed", "dirty": true }
+  }
+}

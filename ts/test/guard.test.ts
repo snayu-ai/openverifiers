@@ -1,0 +1,342 @@
+/**
+ * Snayu Guard v0 core: the refund and done policies' decision tables, bundles, receipts,
+ * the HTTP API, and decide() latency. Policies are compiled with the Python front end
+ * (scripts/ov2raw.py) once, in beforeAll.
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { type Bundle, bundleHash, compilePolicy, makeBundle, TS_DIR } from "../src/guard/bundle.ts";
+import { decide, type DecideContext } from "../src/guard/decide.ts";
+import { type ApprovalState, type GuardRequest, parseRequest } from "../src/guard/derive.ts";
+import { generateKeys, type KeyPair, keygen, loadKeys } from "../src/guard/keys.ts";
+import { type Receipt, statement, verifyReceipt } from "../src/guard/receipt.ts";
+import { FIXTURES, fakeRegistry } from "./fixtures/guard/fakes.ts";
+
+let signer: KeyPair;
+let guardKey: KeyPair;
+let refundProgram: unknown;
+let doneProgram: unknown;
+let refundBundle: Bundle;
+let doneBundle: Bundle;
+const tmp = mkdtempSync(join(tmpdir(), "guard-test-"));
+
+const REFUND_ADAPTERS = {
+  refund: [
+    { adapter: "stripe", input: { order: "${target}", fixture: "stripe.json" } },
+    { adapter: "ledger", input: { order: "${target}", file: "ledger.json" } },
+  ],
+  done: [{ adapter: "tests", input: { repo: ".", rev: "${args.commit}", command: ["bun", "test"], fixture: "tests.json" } }],
+};
+
+beforeAll(async () => {
+  [refundProgram, doneProgram] = await Promise.all([compilePolicy(join(TS_DIR, "policies/refund.ov")), compilePolicy(join(TS_DIR, "policies/done.ov"))]);
+  signer = (await generateKeys()).pair;
+  guardKey = (await generateKeys()).pair;
+  refundBundle = await makeBundle(refundProgram, { name: "refund", version: "0.1.0" }, signer);
+  doneBundle = await makeBundle(doneProgram, { name: "done", version: "0.1.0" }, signer);
+}, 60_000);
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+function ctx(bundle: Bundle, extra: Partial<DecideContext> = {}): DecideContext {
+  return { bundle, trust: { trustedKeys: [signer.publicKey] }, adapters: REFUND_ADAPTERS, registry: fakeRegistry(), timeoutMs: 2000, baseDir: FIXTURES, key: guardKey, ...extra };
+}
+
+const refund = (order: string, cents: number, facts: unknown[] = []): GuardRequest =>
+  parseRequest({ kind: "action", type: "refund", target: order, args: { amount_cents: cents }, actor: "finance-agent-3", facts });
+const done = (task: string, commit: string, facts: unknown[] = []): GuardRequest => parseRequest({ kind: "claim", type: "done", target: task, args: { commit }, actor: "coding-agent", facts });
+
+describe("refund policy", () => {
+  test("$450 on a $600 order with nothing refunded: allow, with a receipt valid 60 s", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1001", 45000));
+    expect(d.decision).toBe("allow");
+    expect(d.verdict?.kind).toBe("PROVEN");
+    expect(d.reasons).toEqual([]);
+    expect(d.receipt).not.toBeNull();
+    expect(Date.parse(d.validUntil!) - Date.parse(d.receipt!.issuedAt)).toBe(60_000);
+    expect(d.action).toMatch(/^a_[0-9a-f]{16}$/);
+  });
+
+  test("$840 on a $600 order: block, over_refundable", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1001", 84000));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["over_refundable"]);
+  });
+
+  test("$550: hold for approval; approved: allow; denied: block", async () => {
+    const req = refund("order_1001", 55000);
+    const held = await decide(ctx(refundBundle), req);
+    expect(held.decision).toBe("hold");
+    expect(held.reasons).toEqual(["over_approval_limit"]);
+    expect(held.approvalId).toMatch(/^apr_[0-9a-f]{16}$/);
+    const approved: ApprovalState[] = [{ id: held.approvalId!, approver: "maria", state: "approved", decidedAt: "2026-12-05T10:00:30Z" }];
+    const ok = await decide(ctx(refundBundle, { approvals: (a) => (a === held.action ? approved : []) }), req);
+    expect(ok.decision).toBe("allow");
+    expect(ok.approvedBy).toEqual(["maria"]);
+    expect(ok.receipt!.facts.some((f) => f.pred === "approved" && f.source.uri === `guard:approval/${held.approvalId}`)).toBe(true);
+    const denied: ApprovalState[] = [{ ...approved[0]!, state: "denied" }];
+    const no = await decide(ctx(refundBundle, { approvals: () => denied }), req);
+    expect(no.decision).toBe("block");
+    expect(no.reasons).toEqual(["approval_denied", "over_approval_limit"]);
+  });
+
+  test("hero case: Stripe alone says $600 paid and nothing refunded, the ledger shows $600 store credit: $550 is blocked", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1042", 55000));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["over_refundable"]);
+    // Stripe alone ($600 paid, nothing refunded) has room for it; the policy will not decide
+    // without the ledger: hold, naming it.
+    const stripeOnly = await decide(ctx(refundBundle, { adapters: { refund: [REFUND_ADAPTERS.refund[0]!] } }), refund("order_1042", 45000));
+    expect(stripeOnly.decision).toBe("hold");
+    expect(stripeOnly.missing).toContain("ledger_paid_cents");
+  });
+
+  test("an open dispute: block", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1043", 10000));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["dispute_open"]);
+  });
+
+  test("Stripe and the ledger disagree on what was paid: block", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1044", 10000));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["records_disagree"]);
+  });
+
+  test("a charge older than 30 days: block, too_old", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1045", 10000));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["too_old"]);
+  });
+
+  test("amounts already refunded in Stripe count: $400 left of $600", async () => {
+    expect((await decide(ctx(refundBundle), refund("order_1046", 40000))).decision).toBe("allow");
+    const d = await decide(ctx(refundBundle), refund("order_1046", 40001));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["over_refundable"]);
+  });
+
+  test("a Stripe adapter error: hold, never allow", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1099", 1000));
+    expect(d.decision).toBe("hold");
+    expect(d.reasons).toEqual(["adapter_error:stripe"]);
+    expect(d.receipt!.errors[0]!.message).toContain("503");
+  });
+
+  test("open world: no Stripe facts for the order gives hold (UNKNOWN) with what is missing, not block", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1050", 1000));
+    expect(d.decision).toBe("hold");
+    expect(d.verdict?.kind).toBe("UNKNOWN");
+    expect(d.missing).toContain("paid_cents");
+    expect(d.missing).toContain("charge_age_days");
+    expect(d.missing.some((m) => m.startsWith("paid_cents(order_1050"))).toBe(true);
+  });
+
+  test("closed world: no dispute_open fact means no dispute (order_1001 is not blocked for one)", async () => {
+    const d = await decide(ctx(refundBundle), refund("order_1001", 100));
+    expect(d.decision).toBe("allow");
+  });
+
+  test("an adapter that never answers: hold after the timeout", async () => {
+    const d = await decide(ctx(refundBundle, { timeoutMs: 50, adapters: { refund: [...REFUND_ADAPTERS.refund, { adapter: "hang", input: {} }] } }), refund("order_1001", 100));
+    expect(d.decision).toBe("hold");
+    expect(d.reasons).toEqual(["adapter_error:hang"]);
+  });
+
+  test("an unregistered adapter: hold", async () => {
+    const d = await decide(ctx(refundBundle, { adapters: { refund: [{ adapter: "nope", input: {} }] } }), refund("order_1001", 100));
+    expect(d.decision).toBe("hold");
+  });
+
+  test("agent-supplied facts become claimed_* and prove nothing", async () => {
+    const d = await decide(ctx(refundBundle, { adapters: {} }), refund("order_1001", 100, [{ pred: "paid_cents", args: ["order_1001", 60000] }, { pred: "charge_age_days", args: ["order_1001", 1] }, { pred: "ledger_paid_cents", args: ["order_1001", 60000] }]));
+    expect(d.decision).toBe("hold");
+    expect(d.receipt!.facts.map((f) => f.pred)).toEqual(["claimed_paid_cents", "claimed_charge_age_days", "claimed_ledger_paid_cents"]);
+  });
+});
+
+describe("done policy", () => {
+  const PASS = "aaaaaaaaaaaa1111111111111111111111111111";
+  const FAIL = "bbbbbbbbbbbb2222222222222222222222222222";
+  const NONE = "cccccccccccc3333333333333333333333333333";
+  const DIRTY = "dddddddddddd4444444444444444444444444444";
+
+  test("tests passed on this exact commit, from Guard's own run: allow", async () => {
+    const d = await decide(ctx(doneBundle), done("task_7", PASS));
+    expect(d.decision).toBe("allow");
+  });
+
+  test("tests failed: block, with the reason", async () => {
+    const d = await decide(ctx(doneBundle), done("task_7", FAIL));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["tests_failed"]);
+  });
+
+  test("no test evidence: hold, listing what is missing", async () => {
+    const d = await decide(ctx(doneBundle), done("task_7", NONE));
+    expect(d.decision).toBe("hold");
+    expect(d.missing).toContain("tests_passed");
+    expect(d.missing).toContain("tests_passed(c_cccccccccccc)");
+  });
+
+  test("the agent says tests_passed itself: claimed_tests_passed, still hold", async () => {
+    const d = await decide(ctx(doneBundle), done("task_7", NONE, [{ pred: "tests_passed", args: ["c_cccccccccccc"] }]));
+    expect(d.decision).toBe("hold");
+    expect(d.receipt!.facts[0]!.pred).toBe("claimed_tests_passed");
+    expect(d.missing).toContain("tests_passed");
+  });
+
+  test("a dirty checkout: block", async () => {
+    const d = await decide(ctx(doneBundle), done("task_7", DIRTY));
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["dirty_checkout"]);
+  });
+});
+
+describe("bundles", () => {
+  const req = () => refund("order_1001", 45000);
+
+  test("a good bundle allows; the policy hash is the canonical program's", async () => {
+    expect((await decide(ctx(refundBundle), req())).decision).toBe("allow");
+    expect(refundBundle.manifest.policyHash).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+
+  test("expired: hold", async () => {
+    const old = await makeBundle(refundProgram, { name: "refund", version: "0.1.0", days: 7, now: new Date(Date.now() - 8 * 86_400_000) }, signer);
+    const d = await decide(ctx(old), req());
+    expect(d.decision).toBe("hold");
+    expect(d.reasons[0]).toContain("expired");
+    expect(d.receipt).toBeNull();
+  });
+
+  test("bad signature: hold", async () => {
+    const bad = structuredClone(refundBundle);
+    bad.signature = (bad.signature[0] === "A" ? "B" : "A") + bad.signature.slice(1);
+    const d = await decide(ctx(bad), req());
+    expect(d.decision).toBe("hold");
+    expect(d.reasons[0]).toContain("bad bundle signature");
+  });
+
+  test("signed by an untrusted key: hold", async () => {
+    const other = (await generateKeys()).pair;
+    const d = await decide(ctx(await makeBundle(refundProgram, { name: "refund", version: "0.1.0" }, other)), req());
+    expect(d.decision).toBe("hold");
+    expect(d.reasons[0]).toContain("not trusted");
+  });
+
+  test("tampered program (the 30-day limit raised): hold", async () => {
+    const bad = structuredClone(refundBundle);
+    const text = JSON.stringify(bad.program).replace('["num","30",[]]', '["num","3000",[]]');
+    expect(text).not.toBe(JSON.stringify(bad.program));
+    bad.program = JSON.parse(text);
+    const d = await decide(ctx(bad), req());
+    expect(d.decision).toBe("hold");
+    expect(d.reasons[0]).toContain("policyHash");
+  });
+
+  test("on the local deny list: hold", async () => {
+    const d = await decide(ctx(refundBundle, { trust: { trustedKeys: [signer.publicKey], deny: [bundleHash(refundBundle)] } }), req());
+    expect(d.decision).toBe("hold");
+    expect(d.reasons[0]).toContain("deny list");
+  });
+});
+
+describe("receipts", () => {
+  let receipt: Receipt;
+  beforeAll(async () => {
+    receipt = (await decide(ctx(refundBundle), refund("order_1042", 55000))).receipt!;
+  });
+
+  test("a receipt verifies, with the exact statement", async () => {
+    const r = await verifyReceipt(receipt, refundBundle, guardKey.publicKey);
+    expect(r.problems).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(r.decision).toBe("block");
+    expect(r.statement).toBe(
+      `Given these facts, which Guard key ${guardKey.keyId} attested were read from these sources with these hashes, policy refund version 0.1.0 gives decision block. It does not prove the facts were true at the source.`,
+    );
+    expect(statement(receipt)).toBe(r.statement);
+  });
+
+  test("receipts for allow, hold and an adapter error verify too", async () => {
+    for (const req of [refund("order_1001", 45000), refund("order_1001", 55000), refund("order_1099", 100), refund("order_1050", 100)]) {
+      const d = await decide(ctx(refundBundle), req);
+      const r = await verifyReceipt(d.receipt, refundBundle, guardKey.publicKey);
+      expect(r.problems).toEqual([]);
+      expect(r.decision).toBe(d.decision);
+    }
+  });
+
+  test("tampering a fact fails (the store credit removed)", async () => {
+    const bad = structuredClone(receipt);
+    const f = bad.facts.find((x) => x.pred === "store_credit_cents")!;
+    f.args = [f.args[0]!, 0];
+    const r = await verifyReceipt(bad, refundBundle, guardKey.publicKey);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toContain("bad receipt signature");
+    expect(r.problems.some((p) => p.startsWith("checker:"))).toBe(true);
+  });
+
+  test("tampering the decision fails", async () => {
+    const bad = { ...structuredClone(receipt), decision: "allow" as const };
+    const r = await verifyReceipt(bad, refundBundle, guardKey.publicKey);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toContain("bad receipt signature");
+    expect(r.problems).toContain("the trace gives decision block, the receipt says allow");
+  });
+
+  test("tampering the signature fails", async () => {
+    const bad = structuredClone(receipt);
+    bad.signature = (bad.signature[0] === "A" ? "B" : "A") + bad.signature.slice(1);
+    const r = await verifyReceipt(bad, refundBundle, guardKey.publicKey);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual(["bad receipt signature"]);
+  });
+
+  test("the wrong Guard key or the wrong bundle fails", async () => {
+    const other = (await generateKeys()).pair;
+    expect((await verifyReceipt(receipt, refundBundle, other.publicKey)).ok).toBe(false);
+    expect((await verifyReceipt(receipt, doneBundle, guardKey.publicKey)).ok).toBe(false);
+  });
+
+  test("tampering the trace fails in the checker", async () => {
+    const lines = receipt.trace.split("\n");
+    const bad = structuredClone(receipt);
+    bad.trace = lines.filter((_, i) => i !== 3).join("\n");
+    const r = await verifyReceipt(bad, refundBundle, guardKey.publicKey);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("keys", () => {
+  test("keygen writes the private key with mode 0600 and loads back", async () => {
+    const dir = join(tmp, "keys");
+    const k = await keygen(dir);
+    expect(statSync(join(dir, "ed25519.key")).mode & 0o777).toBe(0o600);
+    expect((await loadKeys(dir)).keyId).toBe(k.keyId);
+    await expect(keygen(dir)).rejects.toThrow("already exists");
+  });
+});
+
+describe("latency", () => {
+  test("decide() on the refund policy, 1,000 warm calls", async () => {
+    const c = ctx(refundBundle);
+    const req = refund("order_1001", 45000);
+    for (let i = 0; i < 50; i++) await decide(c, req);
+    const ms: number[] = [];
+    for (let i = 0; i < 1000; i++) {
+      const t = performance.now();
+      const d = await decide(c, req);
+      ms.push(performance.now() - t);
+      if (d.decision !== "allow") throw new Error("expected allow");
+    }
+    ms.sort((a, b) => a - b);
+    const p50 = ms[499]!;
+    const p95 = ms[949]!;
+    console.log(`decide() refund policy, 1000 warm calls: p50 ${p50.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms`);
+    expect(p95).toBeLessThan(100);
+  }, 60_000);
+});
