@@ -96,3 +96,176 @@ describe("SDK", () => {
     expect(await c.health()).toEqual({ ok: true });
   });
 });
+
+// ---------- Claude Code hooks (run through the real CLI, as Claude Code would) ----------
+
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const CLI = join(import.meta.dir, "..", "src", "cli.ts");
+
+async function runCli(args: string[], stdin: string, cwd: string, env: Record<string, string> = {}) {
+  const p = Bun.spawn(["bun", CLI, ...args], {
+    cwd,
+    env: { ...process.env, SNAYU_GUARD_TOKEN: TOKEN, ...env },
+    stdin: new Blob([stdin]),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  return { stdout, stderr, code };
+}
+
+function git(cwd: string, ...a: string[]) {
+  const r = Bun.spawnSync(["git", "-C", cwd, ...a], { env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+  return r.stdout.toString().trim();
+}
+
+function tempProject(withTask = true): { dir: string; head: string } {
+  const dir = mkdtempSync(join(tmpdir(), "doors-"));
+  git(dir, "init", "-q");
+  writeFileSync(join(dir, "a.txt"), "x");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "init");
+  if (withTask) {
+    mkdirSync(join(dir, ".snayu"));
+    writeFileSync(join(dir, ".snayu", "task.json"), JSON.stringify({ task: "task_7", repo: "." }));
+  }
+  return { dir, head: git(dir, "rev-parse", "HEAD") };
+}
+
+const STOP = (url: string, ...extra: string[]) => ["doors", "hook", "stop", "--url", url, "--task-file", ".snayu/task.json", ...extra];
+const stopInput = (dir: string, active = false) => JSON.stringify({ hook_event_name: "Stop", cwd: dir, stop_hook_active: active });
+
+describe("Stop hook", () => {
+  test("allow: exit 0, no output; asks Guard for claim done on HEAD", async () => {
+    const s = stub();
+    const { dir, head } = tempProject();
+    const r = await runCli(STOP(s.url), stopInput(dir), dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(s.seen).toHaveLength(1);
+    expect(s.seen[0]!.auth).toBe(`Bearer ${TOKEN}`);
+    expect(s.seen[0]!.body).toMatchObject({ kind: "claim", type: "done", target: "task_7", args: { commit: head } });
+  });
+
+  test("no task file: allow without calling Guard", async () => {
+    const s = stub();
+    const { dir } = tempProject(false);
+    const r = await runCli(STOP(s.url), stopInput(dir), dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(s.seen).toHaveLength(0);
+  });
+
+  test("block and hold: JSON block with a plain reason", async () => {
+    const { dir } = tempProject();
+    const b = stub({ decision: "block", reasons: ["tests_failed"], missing: [] });
+    const r = await runCli(STOP(b.url), stopInput(dir), dir);
+    expect(r.code).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.decision).toBe("block");
+    expect(out.reason).toContain("tests_failed");
+    const h = stub({ decision: "hold", reasons: [], missing: ["tests_passed(c_a1)"], approvalId: "apr_3" });
+    const r2 = await runCli(STOP(h.url), stopInput(dir), dir);
+    const out2 = JSON.parse(r2.stdout);
+    expect(out2.decision).toBe("block");
+    expect(out2.reason).toContain("tests_passed(c_a1)");
+    expect(out2.reason).toContain("apr_3");
+  });
+
+  test("--exit2: reason on stderr, exit code 2", async () => {
+    const { dir } = tempProject();
+    const b = stub({ decision: "block", reasons: ["tests_failed"], missing: [] });
+    const r = await runCli(STOP(b.url, "--exit2"), stopInput(dir), dir);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("tests_failed");
+  });
+
+  test("Guard down: blocks (fail closed)", async () => {
+    const { dir } = tempProject();
+    const r = await runCli(STOP(deadUrl()), stopInput(dir), dir);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({ decision: "block", reason: "Guard unreachable: cannot confirm the task is done" });
+  });
+
+  test("not a git repo: blocks rather than guessing a commit", async () => {
+    const s = stub();
+    const dir = mkdtempSync(join(tmpdir(), "doors-nogit-"));
+    mkdirSync(join(dir, ".snayu"));
+    writeFileSync(join(dir, ".snayu", "task.json"), JSON.stringify({ task: "task_7", repo: "." }));
+    const r = await runCli(STOP(s.url), stopInput(dir), dir);
+    expect(JSON.parse(r.stdout).decision).toBe("block");
+    expect(s.seen).toHaveLength(0);
+  });
+
+  test("loop guard: third identical block with stop_hook_active allows with a warning; counter resets", async () => {
+    const s = stub({ decision: "block", reasons: ["tests_failed"], missing: [] });
+    const { dir } = tempProject();
+    const r1 = await runCli(STOP(s.url), stopInput(dir, false), dir);
+    expect(JSON.parse(r1.stdout).decision).toBe("block");
+    const r2 = await runCli(STOP(s.url), stopInput(dir, true), dir);
+    expect(JSON.parse(r2.stdout).decision).toBe("block");
+    const r3 = await runCli(STOP(s.url), stopInput(dir, true), dir);
+    expect(r3.stdout).toBe("");
+    expect(r3.code).toBe(0);
+    expect(r3.stderr).toContain("allowing stop");
+    expect(existsSync(join(dir, ".snayu", "stop-hook-state.json"))).toBe(false);
+    // Without stop_hook_active the loop guard never lets go.
+    for (let i = 0; i < 4; i++) expect(JSON.parse((await runCli(STOP(s.url), stopInput(dir, false), dir)).stdout).decision).toBe("block");
+  });
+
+  test("loop guard: a different reason restarts the count", async () => {
+    const { dir } = tempProject();
+    const a = stub({ decision: "block", reasons: ["one"], missing: [] });
+    const b = stub({ decision: "block", reasons: ["two"], missing: [] });
+    await runCli(STOP(a.url), stopInput(dir, true), dir);
+    await runCli(STOP(a.url), stopInput(dir, true), dir);
+    const r = await runCli(STOP(b.url), stopInput(dir, true), dir);
+    expect(JSON.parse(r.stdout).decision).toBe("block");
+    expect(JSON.parse(readFileSync(join(dir, ".snayu", "stop-hook-state.json"), "utf8")).count).toBe(1);
+  });
+});
+
+const PRE = (url: string, tools = "Bash,Write") => ["doors", "hook", "pretool", "--url", url, "--tools", tools];
+const preInput = (tool: string, tool_input: object) => JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, tool_input });
+
+describe("PreToolUse hook", () => {
+  test("allow: exit 0 with nothing; request carries type, target and flattened args", async () => {
+    const s = stub();
+    const r = await runCli(PRE(s.url), preInput("Bash", { command: "rm -rf build", timeout: 5000, big: "x".repeat(2000) }), tmpdir());
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
+    const body = s.seen[0]!.body;
+    expect(body).toMatchObject({ kind: "action", type: "tool_bash", target: "rm -rf build" });
+    expect(body.args.timeout).toBe("5000");
+    expect(body.args.big.length).toBe(500);
+  });
+
+  test("block gives deny; hold gives ask", async () => {
+    const b = stub({ decision: "block", reasons: ["destructive_command"], missing: [] });
+    const r = await runCli(PRE(b.url), preInput("Write", { file_path: "/etc/passwd", content: "x" }), tmpdir());
+    expect(r.code).toBe(0);
+    const o = JSON.parse(r.stdout).hookSpecificOutput;
+    expect(o.hookEventName).toBe("PreToolUse");
+    expect(o.permissionDecision).toBe("deny");
+    expect(o.permissionDecisionReason).toContain("destructive_command");
+    expect(b.seen[0]!.body).toMatchObject({ type: "tool_write", target: "/etc/passwd" });
+    const h = stub({ decision: "hold", reasons: [], missing: [], approvalId: "apr_5" });
+    const o2 = JSON.parse((await runCli(PRE(h.url), preInput("Bash", { command: "deploy" }), tmpdir())).stdout).hookSpecificOutput;
+    expect(o2.permissionDecision).toBe("ask");
+    expect(o2.permissionDecisionReason).toContain("apr_5");
+  });
+
+  test("unlisted tools are not sent to Guard; Guard down denies listed tools", async () => {
+    const s = stub({ decision: "block", reasons: ["x"], missing: [] });
+    const r = await runCli(PRE(s.url), preInput("Read", { file_path: "/a" }), tmpdir());
+    expect(r.stdout).toBe("");
+    expect(s.seen).toHaveLength(0);
+    const d = await runCli(PRE(deadUrl()), preInput("Bash", { command: "ls" }), tmpdir());
+    expect(JSON.parse(d.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+  });
+});

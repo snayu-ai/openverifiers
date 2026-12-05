@@ -38,7 +38,8 @@ const USAGE = `usage: ovb run PROGRAM.json [--query ATOM_JSON]... [--trace]
        ovb check PROGRAM.json TRACE.jsonl
        ovb eval PROGRAM.json
        ovb graph PROGRAM.json [--query ATOM_JSON]... [--format json|mermaid|svg|story|html] [--full]
-       ovb view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]`;
+       ovb view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]
+       ovb doors mcp|hook ...   (Guard doors; run \`ovb doors\` for details)`;
 const FORMATS = ["json", "mermaid", "svg", "story", "html"];
 
 function main(argv: string[]): number {
@@ -110,7 +111,8 @@ function main(argv: string[]): number {
   return 0;
 }
 
-try {
+if (process.argv[2] === "doors") process.exitCode = await (await import("./doors/cli.ts")).doorsMain(process.argv.slice(3));
+else try {
   process.exitCode = main(process.argv.slice(2));
 } catch (e) {
   if (e instanceof TraceRejected) {
