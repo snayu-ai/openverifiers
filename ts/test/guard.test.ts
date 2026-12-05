@@ -5,12 +5,14 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Bundle, bundleHash, compilePolicy, makeBundle, TS_DIR } from "../src/guard/bundle.ts";
 import { decide, type DecideContext } from "../src/guard/decide.ts";
 import { type ApprovalState, type GuardRequest, parseRequest } from "../src/guard/derive.ts";
+import { Guard } from "../src/guard/guard.ts";
+import { serve } from "../src/guard/server.ts";
 import { generateKeys, type KeyPair, keygen, loadKeys } from "../src/guard/keys.ts";
 import { type Receipt, statement, verifyReceipt } from "../src/guard/receipt.ts";
 import { FIXTURES, fakeRegistry } from "./fixtures/guard/fakes.ts";
@@ -339,4 +341,105 @@ describe("latency", () => {
     console.log(`decide() refund policy, 1000 warm calls: p50 ${p50.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms`);
     expect(p95).toBeLessThan(100);
   }, 60_000);
+});
+
+describe("HTTP API", () => {
+  const TOKEN = "test-token-0123456789";
+  let guard: Guard;
+  let server: ReturnType<typeof serve>;
+  let base: string;
+  const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) =>
+    fetch(base + path, { ...init, headers: { ...(token === null ? {} : { authorization: `Bearer ${token}` }), "content-type": "application/json", ...(init.headers ?? {}) } });
+  const check = (body: unknown) => call("/v1/check", { method: "POST", body: JSON.stringify(body) });
+
+  beforeAll(async () => {
+    const dir = join(tmp, "serve");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "bundle.json"), JSON.stringify(refundBundle));
+    writeFileSync(
+      join(dir, "guard.config.json"),
+      JSON.stringify({ bundle: "bundle.json", trustedKeys: [signer.publicKey], keyDir: "keys", db: "guard.db", timeoutMs: 2000, adapters: { refund: [{ adapter: "stripe", input: { order: "${target}", fixture: join(FIXTURES, "stripe.json") } }, { adapter: "ledger", input: { order: "${target}", file: join(FIXTURES, "ledger.json") } }] } }),
+    );
+    guard = await Guard.open(join(dir, "guard.config.json"), { registry: fakeRegistry() });
+    server = serve(guard, TOKEN, 0);
+    base = `http://127.0.0.1:${server.port}`;
+  });
+  afterAll(() => {
+    server?.stop(true);
+    guard?.close();
+  });
+
+  test("401 without a token, with a wrong token, and with a token of another length", async () => {
+    expect((await call("/v1/health", {}, null)).status).toBe(401);
+    expect((await call("/v1/health", {}, "test-token-0123456780")).status).toBe(401);
+    expect((await call("/v1/health", {}, "x")).status).toBe(401);
+    expect((await check({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 100 } }).then(() => call("/v1/decisions", {}, null))).status).toBe(401);
+    expect((await call("/v1/health")).status).toBe(200);
+  });
+
+  test("POST /v1/check gives the decision and a receipt that verifies", async () => {
+    const r = await check({ kind: "action", type: "refund", target: "order_1042", args: { amount_cents: 55000 }, actor: "finance-agent-3" });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("access-control-allow-origin")).toBeNull();
+    const d = await r.json();
+    expect(d.decision).toBe("block");
+    expect(d.reasons).toEqual(["over_refundable"]);
+    expect(d.receipt.id).toMatch(/^rcpt_/);
+    const stored = await (await call(`/v1/receipts/${d.receipt.id}`)).json();
+    expect(stored).toEqual(d.receipt);
+    const v = await (await call(`/v1/receipts/${d.receipt.id}/verify`)).json();
+    expect(v.ok).toBe(true);
+    expect((await verifyReceipt(d.receipt, refundBundle, guard.key.publicKey)).ok).toBe(true);
+    const g = await call(`/v1/receipts/${d.receipt.id}/graph`);
+    expect(g.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await g.text()).toContain("<svg");
+  });
+
+  test("approval flow: hold, two concurrent approvals record one, then allow", async () => {
+    const req = { kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 55000 }, actor: "finance-agent-3" };
+    const held = await (await check(req)).json();
+    expect(held.decision).toBe("hold");
+    expect(held.reasons).toEqual(["over_approval_limit"]);
+    const pending = await (await call("/v1/approvals?state=pending")).json();
+    expect(pending.approvals.map((a: { id: string }) => a.id)).toContain(held.approvalId);
+    const [a, b] = await Promise.all([
+      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) }),
+      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: false, approver: "omar" }) }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const row = (await (await call(`/v1/approvals/${held.approvalId}`)).json()).approval;
+    expect(row.state).toBe(a.status === 200 ? "approved" : "denied");
+    const again = await (await check(req)).json();
+    expect(again.decision).toBe(row.state === "approved" ? "allow" : "block");
+    expect((await call("/v1/approvals?state=pending").then((r) => r.json())).approvals.length).toBe(0);
+    const log = (await (await call("/v1/decisions?limit=5")).json()).decisions;
+    expect(log[0].decision).toBe(again.decision);
+  });
+
+  test("bad input gives 4xx and the server keeps answering", async () => {
+    const big = JSON.stringify({ kind: "action", type: "refund", target: "order_1001", args: { pad: { str: "x".repeat(300_000) } } });
+    expect([400, 413]).toContain((await call("/v1/check", { method: "POST", body: big })).status);
+    expect((await call("/v1/check", { method: "POST", body: "{not json" })).status).toBe(400);
+    expect((await call("/v1/check", { method: "POST", body: "[".repeat(5000) + "]".repeat(5000) })).status).toBe(400);
+    expect((await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 1.5 } }) })).status).toBe(400);
+    expect((await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "nope" }) })).status).toBe(400);
+    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) })).status).toBe(404);
+    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: "yes" }) })).status).toBe(400);
+    expect((await call("/v1/check")).status).toBe(405);
+    expect((await call("/v1/nothing")).status).toBe(404);
+    const ok = await check({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 45000 } });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).decision).toBe("allow");
+  });
+
+  test("the console is served without data, with a strict CSP; OPTIONS gets no CORS", async () => {
+    const r = await fetch(base + "/");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const html = await r.text();
+    expect(html).toContain("Snayu Guard");
+    expect(html).not.toContain("order_1001");
+    const o = await fetch(base + "/v1/check", { method: "OPTIONS", headers: { origin: "http://evil.example", "access-control-request-method": "POST" } });
+    expect(o.headers.get("access-control-allow-origin")).toBeNull();
+  });
 });
