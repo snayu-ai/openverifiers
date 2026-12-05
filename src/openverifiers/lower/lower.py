@@ -599,6 +599,94 @@ def _undefined(lit: A.Cmp, cx: _Ctx) -> list[list[Literal]]:
     return alts
 
 
+def _operands(lit: A.FactLit) -> list[A.Expr]:
+    """The value expressions a statement reads (atom arguments, compared terms, bounds)."""
+    if isinstance(lit, A.Arrow):
+        return [*_arrow_call(lit).args]
+    if isinstance(lit, A.Not):
+        return _operands(lit.lit)
+    if isinstance(lit, A.Holds):
+        return [*_call(lit).args]
+    if isinstance(lit, A.Member):
+        coll = lit.coll
+        if isinstance(coll, A.Interval):
+            return [lit.item, coll.lo, coll.hi]
+        return [lit.item, *(coll.items if isinstance(coll, A.SetLit) else (coll,))]
+    return [e for e in (lit.left, lit.right) if not isinstance(e, A.UnknownLit)]
+
+
+def definedness(lit: A.FactLit, cx: _Ctx) -> tuple[list[Literal], list[Literal]] | None:
+    """``(lookups, checks)`` for a statement about unknowns, or None if it has no arithmetic.
+
+    ``checks`` holds exactly when every arithmetic term of ``lit`` has a value; ``lookups``
+    are the field and slot reads ``checks`` starts from that do not themselves compute.
+    A candidate for which the lookups hold and the checks fail makes ``lit`` neither true
+    nor derivably false: a divisor is 0, ``0 ^ negative``, or a power the evaluator does
+    not compute (non-integer exponent: ``(-4) ^ 0.5`` has no real value, ``4 ^ 0.5`` has
+    one that RawOV cannot compute). Candidate elimination needs a derived contradiction,
+    so such a candidate used to survive, and as the last survivor was PROVEN (backlog T0,
+    partial operations). ``component`` marks it undecided instead.
+    """
+    terms = [term(e, cx, False) for e in _operands(lit)]
+    pre: list[Literal] = []
+    cx.flush(pre)
+    if not any(isinstance(x, Assign) for x in pre) and not any(_is_arith(t) for t in terms):
+        return None
+    checks = [*pre, *(Compare("=", t, t) for t in terms if _is_arith(t))]
+    computed: set[str] = set()
+    lookups: list[Literal] = []
+    for x in pre:
+        if isinstance(x, Assign):
+            computed.add(x.var.name)
+        elif isinstance(x, Pos):
+            names = {v for a in x.atom.args for v in variables(a)}
+            if computed & names:      # reads a computed value: part of the checks only
+                computed |= names
+            else:
+                lookups.append(x)
+    return lookups, checks
+
+
+def _constant(e: A.Expr) -> Fraction | None:
+    """The value of a dimensionless constant expression (numbers, + - * /), else None."""
+    if isinstance(e, A.Quantity):
+        return None if e.dims else e.value
+    if isinstance(e, A.Neg):
+        v = _constant(e.arg)
+        return None if v is None else -v
+    if isinstance(e, A.BinOp) and e.op in ("+", "-", "*", "/"):
+        a, b = _constant(e.left), _constant(e.right)
+        if a is None or b is None or (e.op == "/" and b == 0):
+            return None
+        return a + b if e.op == "+" else a - b if e.op == "-" else \
+            a * b if e.op == "*" else a / b
+    return None
+
+
+def _integer_powers(x: object) -> None:
+    """Refuse, in an axiom, a power whose exponent is not a constant integer (E402).
+
+    RawOV's ``^`` computes integer exponents only; with any other exponent it has no
+    value, so a premise using it is false even when the power has a real value
+    (``4 ^ 0.5 = 2``). Over a closed-world predicate that made ``not p`` PROVEN when p
+    holds (backlog T0, partial operations). Scenario statements and queries keep such
+    powers: there an undecided term blocks PROVEN instead (``definedness``).
+    """
+    if isinstance(x, A.BinOp) and x.op == "^":
+        e = _constant(x.right)
+        if e is None or e.denominator != 1:
+            raise _Fail("E402", "in an axiom, a power's exponent must be an integer number",
+                        x.span, "the rule layer computes integer powers only; non-integer "
+                        "or computed exponents need the object layer (a class)")
+    if isinstance(x, tuple):
+        for y in x:
+            _integer_powers(y)
+    elif hasattr(x, "__dataclass_fields__"):
+        for f in x.__dataclass_fields__:
+            if f != "span":
+                _integer_powers(getattr(x, f))
+
+
 def _arrow_call(lit: A.Arrow) -> A.Call:
     assert isinstance(lit.call, A.Call)
     outs = lit.out.items if isinstance(lit.out, A.SetLit) else (lit.out,)
@@ -676,6 +764,7 @@ class _Lowering:
                     self.axiom(pkg, ax, g)
 
     def axiom(self, pkg: str, ax: A.Axiom, guard: tuple[A.Lit, ...]) -> None:
+        _integer_powers((*ax.body, *ax.head, *guard))
         base = f"{pkg}.{ax.name}"
         for h in ax.head:
             for head, lits, suffix in self.head(ax, h, guard):
@@ -935,6 +1024,8 @@ class _Lowering:
         us = tuple(Var(f"U_{n}") for n in members)
         p = {x: f"{OV}.{x}.{self.scn}.{k}" for x in ("cand0", "elim", "cand", "some")}
         self.closed.update(p.values())
+        p["undecided"] = f"{OV}.undecided.{self.scn}.{k}"
+        undecided = False
         span = self.info.decl.span
         self.rule(p["cand0"], Atom(p["cand0"], us), [lit for _, ls, _ in binders for lit in ls],
                   span)
@@ -942,9 +1033,27 @@ class _Lowering:
             items: set[str] = set()
             self.stmt_items.append((st, items))
             pre = [Pos(self.assumption(st.name))] if isinstance(st, A.AssumeStmt) else []
-            for alt in contradiction(st.lit, _Ctx(self.env, self.info)):
+            cx = _Ctx(self.env, self.info)
+            cx.bound = {u.name for u in us}   # bound by cand0: compare, never solve for one
+            for alt in contradiction(st.lit, cx):
                 items.add(self.rule(f"{self.scn}.L{st.span.line}", Atom(p["elim"], us),
                                     [Pos(Atom(p["cand0"], us)), *pre, *alt], st.span))
+            d = definedness(st.lit, _Ctx(self.env, self.info))
+            if d is not None:   # see definedness: a candidate it fails is not a value
+                lookups, checks = d
+                names = {u.name for u in us}
+                read = tuple(Var(v) for v in dict.fromkeys(
+                    v for x in lookups if isinstance(x, Pos)
+                    for a in x.atom.args for v in variables(a) if v not in names))
+                dp = f"{OV}.defined.{self.scn}.{k}.L{st.span.line}C{st.span.col}"
+                self.closed.update((dp, p["undecided"]))
+                self.rule(dp, Atom(dp, (*us, *read)), [Pos(Atom(p["cand0"], us)), *checks],
+                          st.span)
+                items.add(self.rule(f"{self.scn}.L{st.span.line}.undecided",
+                                    Atom(p["undecided"], us),
+                                    [Pos(Atom(p["cand0"], us)), *pre, *lookups,
+                                     Naf(Atom(dp, (*us, *read)))], st.span))
+                undecided = True
         self.rule(p["cand"], Atom(p["cand"], us), [Pos(Atom(p["cand0"], us)),
                                                     Naf(Atom(p["elim"], us))], span)
         us2 = tuple(Var(f"{u.name}_2") for u in us)
@@ -954,7 +1063,8 @@ class _Lowering:
             self.rule(other, Atom(other, (us[i],)), [Pos(Atom(p["cand"], us)),
                       Pos(Atom(p["cand"], us2)), Compare("!=", us[i], us2[i])], span)
             self.rule(value, Atom(value, (us[i],)), [Pos(Atom(p["cand"], us)),
-                      Naf(Atom(other, (us[i],)))], span)
+                      Naf(Atom(other, (us[i],))),
+                      *([Naf(Atom(p["undecided"], us))] if undecided else [])], span)
             self.candidates[n] = (p["cand"], i, len(us))
         self.rule(p["some"], Atom(p["some"]), [Pos(Atom(p["cand"], us))], span)
         ok = Atom(f"{OV}.consistent", (Str(k),))
