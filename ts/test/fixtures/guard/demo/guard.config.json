@@ -1,0 +1,15 @@
+{
+  "bundle": "bundle.json",
+  "trustedKeys": ["SWud+q6p7NxHt0CSAabCyGT+/yaP6bu1dCMgYtT9TpM="],
+  "keyDir": ".snayu/keys",
+  "db": ".snayu/guard.db",
+  "tokenEnv": "SNAYU_GUARD_TOKEN",
+  "timeoutMs": 5000,
+  "fixtureAdapter": true,
+  "adapters": {
+    "refund": [
+      { "adapter": "fixture", "input": { "file": "stripe.facts.json", "key": "${target}", "source": "stripe" } },
+      { "adapter": "fixture", "input": { "file": "ledger.facts.json", "key": "${target}", "source": "ledger" } }
+    ]
+  }
+}

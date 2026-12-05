@@ -9,6 +9,8 @@
  *                                                           why each answer got its verdict (OVGraph)
  *   ovb view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]
  *                                                           play those graphs in the browser
+ *   ovb guard keygen|bundle|serve|check ...                 Snayu Guard (src/guard/cli.ts)
+ *   ovb receipt verify receipt.json --bundle bundle.json [--key PUB]
  *
  * PROGRAM.json is a RawOV program in canonical JSON. Without --query, `run` prints a
  * verdict for every atom of the checked model; `graph` and `view` draw the program's
@@ -26,6 +28,7 @@ import { dumps } from "./trace.ts";
 import { verdict, verdictToJson } from "./verdict.ts";
 import { answerGraph, bundle, mermaid, questions, story, svg } from "./graph/index.ts";
 import { page } from "./graph/page.ts";
+import { GUARD_USAGE, guardMain } from "./guard/cli.ts";
 import type { Atom } from "./program.ts";
 
 // A reader that stops early (`| head`) is not an error.
@@ -38,7 +41,8 @@ const USAGE = `usage: ovb run PROGRAM.json [--query ATOM_JSON]... [--trace]
        ovb check PROGRAM.json TRACE.jsonl
        ovb eval PROGRAM.json
        ovb graph PROGRAM.json [--query ATOM_JSON]... [--format json|mermaid|svg|story|html] [--full]
-       ovb view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]`;
+       ovb view PROGRAM.json [--query ATOM_JSON]... [--full] [--port N]
+${GUARD_USAGE}`;
 const FORMATS = ["json", "mermaid", "svg", "story", "html"];
 
 function main(argv: string[]): number {
@@ -110,8 +114,13 @@ function main(argv: string[]): number {
   return 0;
 }
 
+async function entry(argv: string[]): Promise<number> {
+  if (argv[0] === "guard" || argv[0] === "receipt") return guardMain(argv);
+  return main(argv);
+}
+
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await entry(process.argv.slice(2));
 } catch (e) {
   if (e instanceof TraceRejected) {
     console.error(e.message);

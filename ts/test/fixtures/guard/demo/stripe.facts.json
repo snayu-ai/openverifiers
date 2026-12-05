@@ -1,0 +1,18 @@
+{
+  "order_1001": [
+    { "pred": "paid_cents", "args": ["order_1001", 60000] },
+    { "pred": "charge_age_days", "args": ["order_1001", 12] },
+    { "pred": "currency", "args": ["order_1001", "usd"] }
+  ],
+  "order_1042": [
+    { "pred": "paid_cents", "args": ["order_1042", 60000] },
+    { "pred": "charge_age_days", "args": ["order_1042", 9] },
+    { "pred": "currency", "args": ["order_1042", "usd"] }
+  ],
+  "order_1043": [
+    { "pred": "paid_cents", "args": ["order_1043", 60000] },
+    { "pred": "charge_age_days", "args": ["order_1043", 5] },
+    { "pred": "dispute_open", "args": ["order_1043"] }
+  ],
+  "errors": { "order_1099": "Stripe API unreachable (503)" }
+}

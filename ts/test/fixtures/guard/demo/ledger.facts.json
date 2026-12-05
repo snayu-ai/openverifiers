@@ -1,0 +1,20 @@
+{
+  "order_1001": [
+    { "pred": "ledger_paid_cents", "args": ["order_1001", 60000] },
+    { "pred": "ledger_refunded_cents", "args": ["order_1001", 0] },
+    { "pred": "store_credit_cents", "args": ["order_1001", 0] }
+  ],
+  "order_1042": [
+    { "pred": "ledger_paid_cents", "args": ["order_1042", 60000] },
+    { "pred": "ledger_refunded_cents", "args": ["order_1042", 0] },
+    { "pred": "store_credit_cents", "args": ["order_1042", 60000] }
+  ],
+  "order_1043": [
+    { "pred": "ledger_paid_cents", "args": ["order_1043", 60000] },
+    { "pred": "ledger_refunded_cents", "args": ["order_1043", 0] },
+    { "pred": "store_credit_cents", "args": ["order_1043", 0] }
+  ],
+  "order_1099": [
+    { "pred": "ledger_paid_cents", "args": ["order_1099", 60000] }
+  ]
+}

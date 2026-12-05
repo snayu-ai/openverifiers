@@ -26,7 +26,7 @@ import { loads } from "../trace.ts";
 import { consolePage } from "./console.ts";
 import { buildProgram, parseRequest } from "./derive.ts";
 import type { Guard } from "./guard.ts";
-import { verifyReceipt } from "./receipt.ts";
+import { type Receipt, verifyReceipt } from "./receipt.ts";
 import { BadRequest, isRecord, jsonDepth } from "./util.ts";
 
 export const MAX_BODY = 256 * 1024;
@@ -66,7 +66,16 @@ async function readJson(req: Request): Promise<unknown> {
   return v;
 }
 
-/** The answer graph of `allowed(A)` for a stored receipt, replayed through the checker. */
+/** The atom that explains a decision: the first forbidding or approval reason, else `allowed(A)`. */
+export function graphQuestion(r: Receipt): Atom {
+  const a = new Sym(r.action);
+  const reason = r.reasons.find((x) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x) && !["inconsistent", "not_allowed", "approval_denied", "budget"].includes(x));
+  if (r.decision === "block" && reason) return new Atom("forbidden", [a, new Sym(reason)]);
+  if (r.decision === "hold" && r.approvalId && reason) return new Atom("needs_approval", [a, new Sym(reason)]);
+  return new Atom("allowed", [a]);
+}
+
+/** The answer graph explaining a stored receipt's decision, replayed through the checker. */
 function receiptGraph(guard: Guard, id: string): string | null {
   const r = guard.store.receipt(id);
   if (!r) return null;
@@ -74,7 +83,7 @@ function receiptGraph(guard: Guard, id: string): string | null {
   const program = buildProgram(policy, r.action, parseRequest(r.request), r.facts);
   const model = checkJson(programText(program), r.trace);
   const run = { trace: loads(r.trace), model, blocked: [] };
-  return svg(answerGraph(run, new Atom("allowed", [new Sym(r.action)])).graph);
+  return svg(answerGraph(run, graphQuestion(r)).graph);
 }
 
 export function handler(guard: Guard, token: string) {

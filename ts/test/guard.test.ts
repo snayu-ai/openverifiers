@@ -5,7 +5,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Bundle, bundleHash, compilePolicy, makeBundle, TS_DIR } from "../src/guard/bundle.ts";
@@ -441,5 +441,59 @@ describe("HTTP API", () => {
     expect(html).not.toContain("order_1001");
     const o = await fetch(base + "/v1/check", { method: "OPTIONS", headers: { origin: "http://evil.example", "access-control-request-method": "POST" } });
     expect(o.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
+
+describe("CLI", () => {
+  const cli = join(TS_DIR, "src", "cli.ts");
+  let dir: string;
+  beforeAll(() => {
+    dir = join(tmp, "cli");
+    mkdirSync(dir, { recursive: true });
+    for (const f of ["stripe.facts.json", "ledger.facts.json", "request-hero.json"]) writeFileSync(join(dir, f), readFileSync(join(FIXTURES, "demo", f)));
+    const config = JSON.parse(readFileSync(join(FIXTURES, "demo", "guard.config.json"), "utf8"));
+    writeFileSync(join(dir, "guard.config.json"), JSON.stringify({ ...config, trustedKeys: [signer.publicKey] }));
+    writeFileSync(join(dir, "bundle.json"), JSON.stringify(refundBundle));
+  });
+
+  test("serve refuses to start without the token variable", async () => {
+    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: "" }, stderr: "pipe", stdout: "pipe" });
+    expect(await p.exited).toBe(2);
+    expect(await new Response(p.stderr).text()).toContain("SNAYU_GUARD_TOKEN");
+  });
+
+  test("serve --port 0 prints the address first; check, then receipt verify prints ok and the statement", async () => {
+    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: "cli-token" }, stdout: "pipe", stderr: "pipe" });
+    try {
+      const reader = p.stdout.getReader();
+      let out = "";
+      while (!out.includes("\n")) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        out += new TextDecoder().decode(value);
+      }
+      const first = out.split("\n")[0]!;
+      expect(first).toMatch(/^listening http:\/\/127\.0\.0\.1:\d+$/);
+      const r = await fetch(first.slice("listening ".length) + "/v1/check", { method: "POST", headers: { authorization: "Bearer cli-token", "content-type": "application/json" }, body: readFileSync(join(dir, "request-hero.json")) });
+      const d = await r.json();
+      expect(d.decision).toBe("block");
+      expect(d.reasons).toEqual(["over_refundable"]);
+      expect(d.receipt.facts.every((f: { source: { adapter: string } }) => f.source.adapter.startsWith("fixture."))).toBe(true);
+      writeFileSync(join(dir, "receipt.json"), JSON.stringify(d.receipt));
+      const v = Bun.spawnSync(["bun", cli, "receipt", "verify", join(dir, "receipt.json"), "--bundle", join(dir, "bundle.json"), "--key", join(dir, ".snayu", "keys", "ed25519.pub")]);
+      const text = v.stdout.toString();
+      expect(v.exitCode).toBe(0);
+      expect(text.split("\n")[0]).toBe("ok");
+      expect(text).toContain(`policy refund version 0.1.0 gives decision block. It does not prove the facts were true at the source.`);
+    } finally {
+      p.kill();
+      await p.exited;
+    }
+  }, 20_000);
+
+  test("guard check decides one request from the command line", () => {
+    const v = Bun.spawnSync(["bun", cli, "guard", "check", "--config", join(dir, "guard.config.json"), join(dir, "request-hero.json")]);
+    expect(v.exitCode).toBe(1);
+    expect(JSON.parse(v.stdout.toString()).decision).toBe("block");
   });
 });

@@ -1,0 +1,1718 @@
+{
+ "manifest": {
+  "name": "refund",
+  "version": "0.1.0",
+  "policyHash": "sha256:426d1f2056832eb1067ffa1c513009d7552445c3c1984363a12c06c2b0dbceb3",
+  "compiledBy": "ovb guard bundle via scripts/ov2raw.py (Python front end, untrusted lowering)",
+  "issuedAt": "2026-12-05T15:32:56.305Z",
+  "expiresAt": "2027-01-04T15:32:56.305Z",
+  "keyId": "36a47893f5f7edea"
+ },
+ "program": {
+  "domains": [],
+  "facts": [],
+  "rules": [
+   [
+    "snayu.refund.a_refund_request",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "var",
+       "V_n"
+      ]
+     ],
+     "neg": false,
+     "pred": "refund_request"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "sym",
+         "action"
+        ],
+        [
+         "sym",
+         "refund"
+        ]
+       ],
+       "neg": false,
+       "pred": "request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "target"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "sym",
+         "amount_cents"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "arg"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     57,
+     1,
+     58,
+     95
+    ]
+   ],
+   [
+    "snayu.refund.s_refund_seen",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_stripe_refund"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "stripe_refunded_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     61,
+     1,
+     61,
+     94
+    ]
+   ],
+   [
+    "snayu.refund.l_refund_seen",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_ledger_refund"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_refunded_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     62,
+     1,
+     62,
+     94
+    ]
+   ],
+   [
+    "snayu.refund.l_credit_seen",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_store_credit"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "store_credit_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     63,
+     1,
+     63,
+     90
+    ]
+   ],
+   [
+    "snayu.refund.s_refunded_value",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "var",
+       "V_n"
+      ]
+     ],
+     "neg": false,
+     "pred": "stripe_refunded"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "stripe_refunded_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     64,
+     1,
+     64,
+     98
+    ]
+   ],
+   [
+    "snayu.refund.s_refunded_none",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "num",
+       "0",
+       []
+      ]
+     ],
+     "neg": false,
+     "pred": "stripe_refunded"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_stripe_refund"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     65,
+     1,
+     65,
+     112
+    ]
+   ],
+   [
+    "snayu.refund.l_refunded_value",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "var",
+       "V_n"
+      ]
+     ],
+     "neg": false,
+     "pred": "ledger_refunded"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_refunded_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     66,
+     1,
+     66,
+     98
+    ]
+   ],
+   [
+    "snayu.refund.l_refunded_none",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "num",
+       "0",
+       []
+      ]
+     ],
+     "neg": false,
+     "pred": "ledger_refunded"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_paid_cents"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_ledger_refund"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     67,
+     1,
+     67,
+     119
+    ]
+   ],
+   [
+    "snayu.refund.l_credit_value",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "var",
+       "V_n"
+      ]
+     ],
+     "neg": false,
+     "pred": "store_credit"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "store_credit_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     68,
+     1,
+     68,
+     90
+    ]
+   ],
+   [
+    "snayu.refund.l_credit_none",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "num",
+       "0",
+       []
+      ]
+     ],
+     "neg": false,
+     "pred": "store_credit"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_paid_cents"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_store_credit"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     69,
+     1,
+     69,
+     113
+    ]
+   ],
+   [
+    "snayu.refund.left_to_refund",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ],
+      [
+       "var",
+       "V_left"
+      ]
+     ],
+     "neg": false,
+     "pred": "refundable"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_p"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_sr"
+        ]
+       ],
+       "neg": false,
+       "pred": "stripe_refunded"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_lr"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_refunded"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_sc"
+        ]
+       ],
+       "neg": false,
+       "pred": "store_credit"
+      }
+     ],
+     [
+      "is",
+      "V_left",
+      [
+       "app",
+       "-",
+       [
+        [
+         "app",
+         "-",
+         [
+          [
+           "app",
+           "-",
+           [
+            [
+             "var",
+             "V_p"
+            ],
+            [
+             "var",
+             "V_sr"
+            ]
+           ]
+          ],
+          [
+           "var",
+           "V_lr"
+          ]
+         ]
+        ],
+        [
+         "var",
+         "V_sc"
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     73,
+     1,
+     75,
+     49
+    ]
+   ],
+   [
+    "snayu.refund.allow_refund",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ]
+     ],
+     "neg": false,
+     "pred": "allowed"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_left"
+        ]
+       ],
+       "neg": false,
+       "pred": "refundable"
+      }
+     ],
+     [
+      "cmp",
+      "<=",
+      [
+       "var",
+       "V_n"
+      ],
+      [
+       "var",
+       "V_left"
+      ]
+     ],
+     [
+      "cmp",
+      ">",
+      [
+       "var",
+       "V_n"
+      ],
+      [
+       "num",
+       "0",
+       []
+      ]
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_age"
+        ]
+       ],
+       "neg": false,
+       "pred": "charge_age_days"
+      }
+     ],
+     [
+      "cmp",
+      "<=",
+      [
+       "var",
+       "V_age"
+      ],
+      [
+       "num",
+       "30",
+       []
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     77,
+     1,
+     79,
+     51
+    ]
+   ],
+   [
+    "snayu.refund.f_dispute",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "dispute_open"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "dispute_open"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     81,
+     1,
+     82,
+     73
+    ]
+   ],
+   [
+    "snayu.refund.f_over_refundable",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "over_refundable"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_left"
+        ]
+       ],
+       "neg": false,
+       "pred": "refundable"
+      }
+     ],
+     [
+      "cmp",
+      ">",
+      [
+       "var",
+       "V_n"
+      ],
+      [
+       "var",
+       "V_left"
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     83,
+     1,
+     84,
+     90
+    ]
+   ],
+   [
+    "snayu.refund.f_too_old",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "too_old"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_age"
+        ]
+       ],
+       "neg": false,
+       "pred": "charge_age_days"
+      }
+     ],
+     [
+      "cmp",
+      ">",
+      [
+       "var",
+       "V_age"
+      ],
+      [
+       "num",
+       "30",
+       []
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     85,
+     1,
+     86,
+     86
+    ]
+   ],
+   [
+    "snayu.refund.f_records_disagree",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "records_disagree"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_p"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_lp"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_paid_cents"
+      }
+     ],
+     [
+      "cmp",
+      "!=",
+      [
+       "var",
+       "V_p"
+      ],
+      [
+       "var",
+       "V_lp"
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     87,
+     1,
+     88,
+     113
+    ]
+   ],
+   [
+    "snayu.refund.f_dup_paid",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "duplicate_records"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_x"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_y"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ],
+     [
+      "cmp",
+      "!=",
+      [
+       "var",
+       "V_x"
+      ],
+      [
+       "var",
+       "V_y"
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     90,
+     1,
+     91,
+     105
+    ]
+   ],
+   [
+    "snayu.refund.f_dup_credit",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "duplicate_records"
+      ]
+     ],
+     "neg": false,
+     "pred": "forbidden"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_x"
+        ]
+       ],
+       "neg": false,
+       "pred": "store_credit_cents"
+      }
+     ],
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_y"
+        ]
+       ],
+       "neg": false,
+       "pred": "store_credit_cents"
+      }
+     ],
+     [
+      "cmp",
+      "!=",
+      [
+       "var",
+       "V_x"
+      ],
+      [
+       "var",
+       "V_y"
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     92,
+     1,
+     93,
+     121
+    ]
+   ],
+   [
+    "snayu.refund.approval_limit",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "over_approval_limit"
+      ]
+     ],
+     "neg": false,
+     "pred": "needs_approval"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "cmp",
+      ">",
+      [
+       "var",
+       "V_n"
+      ],
+      [
+       "num",
+       "50000",
+       []
+      ]
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     95,
+     1,
+     96,
+     79
+    ]
+   ],
+   [
+    "snayu.refund.k_paid",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_paid"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "paid_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     101,
+     1,
+     101,
+     67
+    ]
+   ],
+   [
+    "snayu.refund.k_age",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_age"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "charge_age_days"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     102,
+     1,
+     102,
+     70
+    ]
+   ],
+   [
+    "snayu.refund.k_ledger",
+    {
+     "args": [
+      [
+       "var",
+       "V_o"
+      ]
+     ],
+     "neg": false,
+     "pred": "has_ledger"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "ledger_paid_cents"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     103,
+     1,
+     103,
+     78
+    ]
+   ],
+   [
+    "snayu.refund.m_paid",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "paid_cents"
+      ]
+     ],
+     "neg": false,
+     "pred": "missing"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_paid"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     104,
+     1,
+     104,
+     114
+    ]
+   ],
+   [
+    "snayu.refund.m_age",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "charge_age_days"
+      ]
+     ],
+     "neg": false,
+     "pred": "missing"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_age"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     105,
+     1,
+     105,
+     117
+    ]
+   ],
+   [
+    "snayu.refund.m_ledger",
+    {
+     "args": [
+      [
+       "var",
+       "V_a"
+      ],
+      [
+       "sym",
+       "ledger_paid_cents"
+      ]
+     ],
+     "neg": false,
+     "pred": "missing"
+    },
+    [
+     [
+      "pos",
+      {
+       "args": [
+        [
+         "var",
+         "V_a"
+        ],
+        [
+         "var",
+         "V_o"
+        ],
+        [
+         "var",
+         "V_n"
+        ]
+       ],
+       "neg": false,
+       "pred": "refund_request"
+      }
+     ],
+     [
+      "not",
+      {
+       "args": [
+        [
+         "var",
+         "V_o"
+        ]
+       ],
+       "neg": false,
+       "pred": "has_ledger"
+      }
+     ]
+    ],
+    [
+     "policies/refund.ov",
+     106,
+     1,
+     106,
+     125
+    ]
+   ]
+  ],
+  "worlds": [
+   [
+    "arg",
+    true
+   ],
+   [
+    "charge_age_days",
+    true
+   ],
+   [
+    "dispute_open",
+    true
+   ],
+   [
+    "forbidden",
+    true
+   ],
+   [
+    "has_age",
+    true
+   ],
+   [
+    "has_ledger",
+    true
+   ],
+   [
+    "has_ledger_refund",
+    true
+   ],
+   [
+    "has_paid",
+    true
+   ],
+   [
+    "has_store_credit",
+    true
+   ],
+   [
+    "has_stripe_refund",
+    true
+   ],
+   [
+    "ledger_paid_cents",
+    true
+   ],
+   [
+    "ledger_refunded",
+    true
+   ],
+   [
+    "ledger_refunded_cents",
+    true
+   ],
+   [
+    "missing",
+    true
+   ],
+   [
+    "needs_approval",
+    true
+   ],
+   [
+    "paid_cents",
+    true
+   ],
+   [
+    "refund_request",
+    true
+   ],
+   [
+    "refundable",
+    true
+   ],
+   [
+    "request",
+    true
+   ],
+   [
+    "store_credit",
+    true
+   ],
+   [
+    "store_credit_cents",
+    true
+   ],
+   [
+    "stripe_refunded",
+    true
+   ],
+   [
+    "stripe_refunded_cents",
+    true
+   ],
+   [
+    "target",
+    true
+   ]
+  ]
+ },
+ "signature": "EOcPiwZZBJtNp0tGiEb5SBNikgSMY7TFhIE3vjGE9SB6LKH0m8KQgR+6XsJDz8zaXZ5LNuy9uES48iBlKn19Dg=="
+}

@@ -123,7 +123,7 @@ async function showReceipt(id) {
       t.append(tr);
     }
     host.append(t);
-    host.append(el("h3", "Answer graph: why allowed(" + rc.action + ") is " + rc.verdict.kind));
+    host.append(el("h3", "Answer graph: why the decision is " + rc.decision));
     if (g.ok) {
       const blob = await g.blob();
       const img = el("img"); img.alt = "answer graph"; img.src = URL.createObjectURL(new Blob([blob], { type: "image/svg+xml" }));
