@@ -91,7 +91,7 @@ describe("refund policy", () => {
   test("hero case: Stripe alone says $600 paid and nothing refunded, the ledger shows $600 store credit: $550 is blocked", async () => {
     const d = await decide(ctx(refundBundle), refund("order_1042", 55000));
     expect(d.decision).toBe("block");
-    expect(d.reasons).toEqual(["over_refundable"]);
+    expect(d.reasons).toEqual(["over_refundable", "store_credit_already_issued"]);
     // Stripe alone ($600 paid, nothing refunded) has room for it; the policy will not decide
     // without the ledger: hold, naming it.
     const stripeOnly = await decide(ctx(refundBundle, { adapters: { refund: [REFUND_ADAPTERS.refund[0]!] } }), refund("order_1042", 45000));
@@ -393,7 +393,7 @@ describe("HTTP API", () => {
     expect(r.headers.get("access-control-allow-origin")).toBeNull();
     const d = await r.json();
     expect(d.decision).toBe("block");
-    expect(d.reasons).toEqual(["over_refundable"]);
+    expect(d.reasons).toEqual(["over_refundable", "store_credit_already_issued"]);
     expect(d.receipt.id).toMatch(/^rcpt_/);
     const stored = await (await call(`/v1/receipts/${d.receipt.id}`)).json();
     expect(stored).toEqual(d.receipt);
@@ -509,7 +509,7 @@ describe("CLI", () => {
       const r = await fetch(first.slice("listening ".length) + "/v1/check", { method: "POST", headers: { authorization: "Bearer cli-token", "content-type": "application/json" }, body: readFileSync(join(dir, "request-hero.json")) });
       const d = await r.json();
       expect(d.decision).toBe("block");
-      expect(d.reasons).toEqual(["over_refundable"]);
+      expect(d.reasons).toEqual(["over_refundable", "store_credit_already_issued"]);
       expect(d.receipt.facts.every((f: { source: { adapter: string } }) => f.source.adapter.startsWith("fixture."))).toBe(true);
       writeFileSync(join(dir, "receipt.json"), JSON.stringify(d.receipt));
       const v = Bun.spawnSync(["bun", cli, "receipt", "verify", join(dir, "receipt.json"), "--bundle", join(dir, "bundle.json"), "--key", join(dir, ".snayu", "keys", "ed25519.pub")]);
