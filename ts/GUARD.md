@@ -72,11 +72,38 @@ Every fact says what, about which thing, and where it came from:
 - An adapter that fails returns an error, not a guess. The policy then lacks the fact and the
   decision is `hold` or `block`, depending on whether the predicate is open or closed world.
 
-First adapters: `git` (commit, dirty tree, changed files), `tests` (Guard runs a command from the
-policy configuration, never from the agent, in a clean checkout of the exact commit), `junit`,
-`sarif`, `github` (check runs, read-only via `gh api`, fixtures in tests), `http` (a page answers,
-contains a marker), `stripe` (read-only; fixtures; a test-mode key only if the user supplies one),
-`ledger` (CSV or JSON file), and `json` (a generic mapping for custom systems).
+First adapters and the exact facts they emit (policies depend on these names; `c` is
+`c_<first 12 hex of the commit>`, money is in integer cents, `{str}` marks a string literal):
+
+| adapter | facts |
+|---|---|
+| `git` | `commit(c)`, `head(r_<repo dir name>, c)`, `dirty(c)`, `changed_file(c, {str path})` |
+| `tests` | `tests_ran(c)`, then `tests_passed(c)` or `tests_failed(c)`. Guard runs a command from its own configuration, never from the agent, in a clean checkout of exactly `c` |
+| `junit` | `tests_ran(c)`, `test_case_failed(c, {str name})`, `tests_passed(c)` (at least one test, none failed) |
+| `sarif` | `finding(c, {str rule}, {str file}, line, level)`, `sarif_clean(c, tool)` |
+| `github` | `ci_passed(c, {str check})`, `ci_failed(c, {str check})`, `ci_pending(c, {str check})`, `ci_all_passed(c)`; read-only `gh api`, fixtures in tests |
+| `http` | `page_ok({str url})`, `page_status({str url}, code)`, `page_contains({str url}, {str marker})` |
+| `stripe` | `paid_cents(order, n)`, `stripe_refunded_cents(order, n)`, `charge_age_days(order, n)`, `dispute_open(order)`, `currency(order, usd)`; read-only; refuses live keys |
+| `ledger` | `ledger_paid_cents(order, n)`, `ledger_refunded_cents(order, n)`, `store_credit_cents(order, n)` (CSV or JSON file) |
+| `json` | whatever its mapping names: a generic adapter for custom systems |
+
+## 3a. Configuration (`guard.config.json`)
+
+```json
+{ "bundle": "bundle.json",
+  "trustedKeys": ["<base64 raw Ed25519 public key of the bundle signer>"],
+  "keyDir": ".snayu/keys", "db": ".snayu/guard.db",
+  "tokenEnv": "SNAYU_GUARD_TOKEN", "timeoutMs": 5000,
+  "adapters": {
+    "refund": [ { "adapter": "stripe", "input": { "order": "${target}", "fixture": "stripe.json" } },
+                { "adapter": "ledger", "input": { "order": "${target}", "file": "ledger.csv" } } ],
+    "done":   [ { "adapter": "tests",  "input": { "repo": ".", "rev": "${args.commit}", "command": ["bun", "test"] } } ] } }
+```
+
+Keys under `adapters` are request types; `${target}` and `${args.NAME}` are filled from the request.
+Relative paths are relative to the config file. `ovb guard serve --config guard.config.json [--port N]`
+refuses to start if the token variable is unset; with `--port 0` it prints
+`listening http://127.0.0.1:PORT` on its first line of output.
 
 ## 4. HTTP API (Bun.serve, `127.0.0.1:7341` by default, bearer token required)
 
