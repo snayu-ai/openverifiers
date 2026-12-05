@@ -20,6 +20,7 @@ entity action: Kind
 entity refund: Name
 entity amount_cents: Name
 entity dispute_open, over_refundable, too_old, records_disagree, duplicate_records: Reason
+entity store_credit_already_issued: Reason
 entity over_approval_limit: Reason
 entity paid_cents, charge_age_days, ledger_paid_cents: Evidence
 
@@ -82,6 +83,10 @@ axiom f_dispute(a: Request, o: Order, n: Number):
   refund_request(a, o, n), dispute_open(o) -> forbidden(a, dispute_open)
 axiom f_over_refundable(a: Request, o: Order, n: Number, left: Number):
   refund_request(a, o, n), refundable(o, left), n > left -> forbidden(a, over_refundable)
+# Say why when the ledger's store credit is what leaves too little to refund.
+axiom f_store_credit(a: Request, o: Order, n: Number, left: Number, sc: Number):
+  refund_request(a, o, n), refundable(o, left), n > left, store_credit_cents(o, sc), sc > 0
+  -> forbidden(a, store_credit_already_issued)
 axiom f_too_old(a: Request, o: Order, n: Number, age: Number):
   refund_request(a, o, n), charge_age_days(o, age), age > 30 -> forbidden(a, too_old)
 axiom f_records_disagree(a: Request, o: Order, n: Number, p: Number, lp: Number):

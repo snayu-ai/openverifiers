@@ -10,14 +10,15 @@
 
 import { isAbsolute, resolve } from "node:path";
 import { toKernelFact } from "../facts/kernel.ts";
+import { builtinAdapters } from "../facts/index.ts";
 import type { Adapter, AdapterError, FactRecord } from "../facts/types.ts";
 import { isRecord } from "./util.ts";
 
 /** Adapters take inputs of their own shapes. */
 export type AnyAdapter = Adapter<any>;
 
-/** Adapters every Guard knows. Empty until the real adapters land (branch guard/facts). */
-export const defaultAdapters = new Map<string, AnyAdapter>();
+/** Adapters every Guard knows: the built-in ones from `src/facts/`. */
+export const defaultAdapters = new Map<string, AnyAdapter>(Object.entries(builtinAdapters));
 
 export function registerAdapter(a: AnyAdapter, registry: Map<string, AnyAdapter> = defaultAdapters): void {
   registry.set(a.name, a);

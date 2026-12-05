@@ -3,6 +3,9 @@
 Two hooks and an MCP server that make Claude Code ask Guard before it stops or acts.
 Guard itself runs separately (`ovb guard serve --config guard.config.json`); see `ts/GUARD.md`.
 
+
+> **Add `.snayu/` to your project's `.gitignore`.** The task file and hook state live there; if git sees them as uncommitted files, Guard's `git` adapter reports the checkout as dirty and blocks the "done" claim (`dirty_checkout`).
+
 ## What they do
 
 | Door | Event | Effect |
