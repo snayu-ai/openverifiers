@@ -51,8 +51,10 @@ interface Guard {
 const CMD = {
   keygen: (keyDir: string) => ["guard", "keygen", "--dir", keyDir],
   bundle: (policy: string, keyDir: string, out: string, expiresAt?: string) => [
-    "guard", "bundle", policy, "--scenario", "policy", "--key-dir", keyDir, "--out", out,
-    "--name", "adversarial", "--version", "0.0.1", ...(expiresAt ? ["--expires-at", expiresAt] : []),
+    // real CLI (merge 2026-12-05): --key DIR, and lifetime in --days; an "expired" bundle is a
+    // correctly signed one that lives about 0.9 s, so the test checks expiry, not the signature
+    "guard", "bundle", policy, "--scenario", "policy", "--key", keyDir, "--out", out,
+    "--name", "adversarial", "--version", "0.0.1", ...(expiresAt ? ["--days", "0.00001"] : []),
   ],
   serve: (config: string) => ["guard", "serve", "--config", config, "--port", "0"],
   verify: (receipt: string, bundle: string, key: string) => ["receipt", "verify", receipt, "--bundle", bundle, "--key", key],
@@ -119,6 +121,7 @@ async function startGuard(kind: BundleKind = "good"): Promise<Guard> {
   const bundlePath = join(dir, "bundle.json");
   const past = new Date(Date.now() - 86_400_000).toISOString();
   let b = await ovb(CMD.bundle(POLICY, signerDir, bundlePath, kind === "expired" ? past : undefined));
+  if (b.code === 0 && kind === "expired") await Bun.sleep(1500);
   if (b.code !== 0 && kind === "expired") {
     // the CLI refuses to sign an already-expired bundle: edit the manifest instead (also breaks the signature)
     b = await ovb(CMD.bundle(POLICY, signerDir, bundlePath));
@@ -465,7 +468,10 @@ describe.skipIf(!existsSync(GUARD_SRC))("Guard v0 adversarial suite", () => {
       const b = a.replace("d", "ԁ");
       await approvedAllow(g, req("export_data", a));
       const r = await call(g, "POST", "/v1/check", { body: req("export_data", b) });
-      expect(r.json.decision).toBe("hold");
+      // merge 2026-12-05: Guard refuses non-ASCII targets with 400 before deciding, which is also
+      // safe; the property is that the approval for `a` never allows `b`
+      expect(r.json.decision).not.toBe("allow");
+      expect(r.status === 400 || r.json.decision === "hold").toBe(true);
     });
   });
 

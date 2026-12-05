@@ -13,7 +13,7 @@
  *
  * Two credentials (finding R1: one token would let a prompt-injected agent approve its own held
  * request). The agent token may check and read; the approver token may read and is the only
- * one that may approve or deny (the agent token gets 403). Tokens are compared in constant
+ * one that may approve or deny; it may not check. Requests whose Host is not loopback get 421 (the agent token gets 403). Tokens are compared in constant
  * time. The approver name in an approval body is a label, not an identity. Bodies are limited
  * to 256 KB and 32 levels of nesting. No CORS headers are sent.
  */
@@ -104,12 +104,17 @@ export function checkTokens(t: Tokens): string | null {
   return null;
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
 export function handler(guard: Guard, tokens: Tokens) {
   const bad = checkTokens(tokens);
   if (bad) throw new Error(`refusing to serve: ${bad}`);
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const path = url.pathname;
+    // DNS rebinding: a page on another name that resolves to 127.0.0.1 must not reach Guard
+    const host = (req.headers.get("host") ?? "").replace(/:\d+$/, "").toLowerCase();
+    if (!LOOPBACK_HOSTS.has(host)) return error(421, "Host must be 127.0.0.1, localhost or [::1]");
     try {
       if (path === "/" && req.method === "GET") {
         const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
@@ -133,6 +138,8 @@ export function handler(guard: Guard, tokens: Tokens) {
 
       if (path === "/v1/check") {
         if (req.method !== "POST") return error(405, "POST only");
+        // least privilege: a person's approver token is for approving, not for agent requests
+        if (!isAgent) return error(403, "checking needs the agent token, not the approver token");
         const body = await readJson(req);
         const d = await guard.check(body);
         const { request: _r, ...out } = d;
