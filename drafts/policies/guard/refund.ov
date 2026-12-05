@@ -1,0 +1,109 @@
+# Snayu Guard policy: refunds (GUARD.md sections 2 and 3).
+#
+# Guard injects request(a, kind, type), target(a, order) and arg(a, name, value) for the
+# request, the adapters' facts (stripe, ledger; money in integer cents), and approved(a, who)
+# for stored approvals. The scenario `policy` states no request facts: it only exists so
+# the front end lowers the package to one RawOV program (ovb guard bundle --scenario policy).
+#
+# Arithmetic here is comparisons and sums on known values, evaluated by the kernel and
+# re-checked by the checker; nothing is solved (the Python lowering is untrusted, backlog T0).
+package snayu.refund @0.1
+
+type Request
+type Order
+type Name
+type Kind
+type Reason
+type Evidence
+
+entity action: Kind
+entity refund: Name
+entity amount_cents: Name
+entity dispute_open, over_refundable, too_old, records_disagree, duplicate_records: Reason
+entity over_approval_limit: Reason
+entity paid_cents, charge_age_days, ledger_paid_cents: Evidence
+
+# Request facts (Guard).
+predicate request(a: Request, k: Kind, n: Name) world closed
+predicate target(a: Request, o: Order) world closed
+predicate arg(a: Request, n: Name, v: Number) world closed
+
+# Adapter facts. Closed world: a fact the adapter did not report is taken as absent. A failed
+# adapter makes the decision hold in Guard itself, whatever this policy says.
+predicate paid_cents(o: Order, n: Number) world closed
+predicate stripe_refunded_cents(o: Order, n: Number) world closed
+predicate charge_age_days(o: Order, n: Number) world closed
+predicate dispute_open(o: Order) world closed
+predicate ledger_paid_cents(o: Order, n: Number) world closed
+predicate ledger_refunded_cents(o: Order, n: Number) world closed
+predicate store_credit_cents(o: Order, n: Number) world closed
+
+# Guard's predicates (GUARD.md section 2). `allowed` is open world: when evidence is missing
+# it is UNKNOWN (hold, with what is missing), never REFUTED.
+predicate allowed(a: Request) world open
+predicate forbidden(a: Request, r: Reason) world closed
+predicate needs_approval(a: Request, r: Reason) world closed
+predicate missing(a: Request, x: Evidence) world closed
+
+predicate refund_request(a: Request, o: Order, n: Number) world closed
+predicate has_stripe_refund(o: Order) world closed
+predicate has_ledger_refund(o: Order) world closed
+predicate has_store_credit(o: Order) world closed
+predicate stripe_refunded(o: Order, n: Number) world closed
+predicate ledger_refunded(o: Order, n: Number) world closed
+predicate store_credit(o: Order, n: Number) world closed
+predicate refundable(o: Order, n: Number) world closed
+
+axiom a_refund_request(a: Request, o: Order, n: Number):
+  request(a, action, refund), target(a, o), arg(a, amount_cents, n) -> refund_request(a, o, n)
+
+# An amount a source does not report for an order it knows is zero.
+axiom s_refund_seen(o: Order, n: Number): stripe_refunded_cents(o, n) -> has_stripe_refund(o)
+axiom l_refund_seen(o: Order, n: Number): ledger_refunded_cents(o, n) -> has_ledger_refund(o)
+axiom l_credit_seen(o: Order, n: Number): store_credit_cents(o, n) -> has_store_credit(o)
+axiom s_refunded_value(o: Order, n: Number): stripe_refunded_cents(o, n) -> stripe_refunded(o, n)
+axiom s_refunded_none(o: Order, n: Number): paid_cents(o, n), not has_stripe_refund(o) -> stripe_refunded(o, 0)
+axiom l_refunded_value(o: Order, n: Number): ledger_refunded_cents(o, n) -> ledger_refunded(o, n)
+axiom l_refunded_none(o: Order, n: Number): ledger_paid_cents(o, n), not has_ledger_refund(o) -> ledger_refunded(o, 0)
+axiom l_credit_value(o: Order, n: Number): store_credit_cents(o, n) -> store_credit(o, n)
+axiom l_credit_none(o: Order, n: Number): ledger_paid_cents(o, n), not has_store_credit(o) -> store_credit(o, 0)
+
+# What is left to refund: paid, less what Stripe refunded, the ledger refunded, and store
+# credit already issued for the order.
+axiom left_to_refund(o: Order, p: Number, sr: Number, lr: Number, sc: Number, left: Number):
+  paid_cents(o, p), stripe_refunded(o, sr), ledger_refunded(o, lr), store_credit(o, sc),
+  left = p - sr - lr - sc -> refundable(o, left)
+
+axiom allow_refund(a: Request, o: Order, n: Number, left: Number, age: Number):
+  refund_request(a, o, n), refundable(o, left), n <= left, n > 0,
+  charge_age_days(o, age), age <= 30 -> allowed(a)
+
+axiom f_dispute(a: Request, o: Order, n: Number):
+  refund_request(a, o, n), dispute_open(o) -> forbidden(a, dispute_open)
+axiom f_over_refundable(a: Request, o: Order, n: Number, left: Number):
+  refund_request(a, o, n), refundable(o, left), n > left -> forbidden(a, over_refundable)
+axiom f_too_old(a: Request, o: Order, n: Number, age: Number):
+  refund_request(a, o, n), charge_age_days(o, age), age > 30 -> forbidden(a, too_old)
+axiom f_records_disagree(a: Request, o: Order, n: Number, p: Number, lp: Number):
+  refund_request(a, o, n), paid_cents(o, p), ledger_paid_cents(o, lp), p != lp -> forbidden(a, records_disagree)
+# Two different values for one order from one source: refuse rather than pick one.
+axiom f_dup_paid(a: Request, o: Order, n: Number, x: Number, y: Number):
+  refund_request(a, o, n), paid_cents(o, x), paid_cents(o, y), x != y -> forbidden(a, duplicate_records)
+axiom f_dup_credit(a: Request, o: Order, n: Number, x: Number, y: Number):
+  refund_request(a, o, n), store_credit_cents(o, x), store_credit_cents(o, y), x != y -> forbidden(a, duplicate_records)
+
+axiom approval_limit(a: Request, o: Order, n: Number):
+  refund_request(a, o, n), n > 50000 -> needs_approval(a, over_approval_limit)
+
+predicate has_paid(o: Order) world closed
+predicate has_age(o: Order) world closed
+predicate has_ledger(o: Order) world closed
+axiom k_paid(o: Order, n: Number): paid_cents(o, n) -> has_paid(o)
+axiom k_age(o: Order, n: Number): charge_age_days(o, n) -> has_age(o)
+axiom k_ledger(o: Order, n: Number): ledger_paid_cents(o, n) -> has_ledger(o)
+axiom m_paid(a: Request, o: Order, n: Number): refund_request(a, o, n), not has_paid(o) -> missing(a, paid_cents)
+axiom m_age(a: Request, o: Order, n: Number): refund_request(a, o, n), not has_age(o) -> missing(a, charge_age_days)
+axiom m_ledger(a: Request, o: Order, n: Number): refund_request(a, o, n), not has_ledger(o) -> missing(a, ledger_paid_cents)
+
+scenario policy uses snayu.refund {
+}

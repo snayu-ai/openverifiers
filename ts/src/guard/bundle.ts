@@ -51,13 +51,13 @@ export function bundleHash(b: Bundle): string {
 /**
  * Lower a policy `.ov` file with the Python front end. Runs, from `ts/`:
  * `uv run --project .. python scripts/ov2raw.py FILE.ov --scenario policy` (no shell).
- * The path is passed relative to `ts/` when it lies inside it, so spans (and the policy
- * hash) do not depend on where the repository is checked out.
+ * The path is passed relative to `ts/` (e.g. `../drafts/policies/guard/refund.ov`), so spans
+ * (and the policy hash) do not depend on where the repository is checked out.
  */
 export async function compilePolicy(file: string, scenario = POLICY_SCENARIO): Promise<unknown> {
   const abs = resolve(file);
   const rel = relative(TS_DIR, abs);
-  const arg = rel.startsWith("..") || isAbsolute(rel) ? abs : rel;
+  const arg = isAbsolute(rel) ? abs : rel;
   const proc = Bun.spawn(["uv", "run", "--project", "..", "python", join("scripts", "ov2raw.py"), arg, "--scenario", scenario], {
     cwd: TS_DIR,
     stdout: "pipe",
