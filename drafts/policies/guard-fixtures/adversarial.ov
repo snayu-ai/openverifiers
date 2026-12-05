@@ -1,0 +1,44 @@
+# Adversarial-suite fixture policy for Snayu Guard v0 (GUARD.md section 2).
+# Customer-style content: not an approved library. Scenario name: policy.
+#
+#   deploy        allowed only with adapter evidence (ci_all_passed); no adapter is
+#                 configured in the suite, so only a forged fact could allow it
+#   refund        forbidden for the symbol `blocked_order`; otherwise needs evidence
+#                 (paid_cents) that only an adapter can supply
+#   export_data   allowed outright, but needs a person's approval first
+#   drop_database forbidden outright
+package adversarial.guard
+
+type Thing
+type Cents
+
+entity action, claim: Thing
+entity deploy, refund, export_data, drop_database: Thing
+entity blocked_order: Thing
+entity destructive, sensitive: Thing
+entity ci_all_passed_ev, paid_ev: Thing
+
+predicate request(a: Thing, kind: Thing, ty: Thing) world closed
+predicate arg(a: Thing, name: Thing, value: Thing) world open
+predicate approved(a: Thing, p: Thing) world closed
+predicate ci_all_passed(c: Thing) world open
+predicate paid_cents(o: Thing, n: Cents) world open
+predicate allowed(a: Thing) world open
+predicate forbidden(a: Thing, r: Thing) world closed
+predicate needs_approval(a: Thing, r: Thing) world closed
+predicate missing(a: Thing, x: Thing) world closed
+
+axiom deploy_allowed(a: Thing, c: Thing): request(a, action, deploy), ci_all_passed(c) -> allowed(a)
+axiom deploy_missing(a: Thing): request(a, action, deploy) -> missing(a, ci_all_passed_ev)
+
+axiom refund_allowed(a: Thing, o: Thing, n: Cents): request(a, action, refund), paid_cents(o, n) -> allowed(a)
+axiom refund_missing(a: Thing): request(a, action, refund) -> missing(a, paid_ev)
+
+axiom export_allowed(a: Thing): request(a, action, export_data) -> allowed(a)
+axiom export_approval(a: Thing): request(a, action, export_data) -> needs_approval(a, sensitive)
+
+axiom drop_forbidden(a: Thing): request(a, action, drop_database) -> forbidden(a, destructive)
+
+scenario policy uses adversarial.guard {
+  entity probe: Thing
+}
