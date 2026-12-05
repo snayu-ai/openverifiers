@@ -1,0 +1,5 @@
+<testsuite name="b" tests="3" failures="1" errors="1">
+  <testcase classname="m.B" name="ok"></testcase>
+  <testcase classname="m.B" name="bad &lt;1&gt;"><failure message="a &gt; b">trace</failure></testcase>
+  <testcase classname="m.B" name="boom"><error type="E"/></testcase>
+</testsuite>

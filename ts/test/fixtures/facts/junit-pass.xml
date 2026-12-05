@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- <failure> in a comment is ignored -->
+<testsuites>
+  <testsuite name="a" tests="3" failures="0" errors="0">
+    <testcase classname="m.A" name="one"/>
+    <testcase classname="m.A" name="two &amp; three"><skipped message="x"/></testcase>
+    <testcase name="plain"><system-out><![CDATA[<failure>not real</failure>]]></system-out></testcase>
+  </testsuite>
+</testsuites>
