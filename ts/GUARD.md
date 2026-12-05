@@ -28,8 +28,9 @@ The two uses share one engine:
 
 ## 2. Policy convention (fixed predicate names)
 
-A policy is an `.ov` file (customer content, so it lives in `ts/policies/`, not in the approved
-library). It may import approved packages (`agent.checklist`). Guard reads these predicates:
+A policy is an `.ov` file. Policies are customer content, never approved library, so the examples
+live in the repo-root `drafts/policies/guard/` (D-025: any package file outside `drafts/` is gated as
+library by the commit hook and CI). It may import approved packages (`agent.checklist`). Guard reads these predicates:
 
 | predicate | meaning |
 |---|---|
@@ -93,7 +94,8 @@ First adapters and the exact facts they emit (policies depend on these names; `c
 { "bundle": "bundle.json",
   "trustedKeys": ["<base64 raw Ed25519 public key of the bundle signer>"],
   "keyDir": ".snayu/keys", "db": ".snayu/guard.db",
-  "tokenEnv": "SNAYU_GUARD_TOKEN", "timeoutMs": 5000,
+  "tokenEnv": "SNAYU_GUARD_TOKEN", "approverTokenEnv": "SNAYU_GUARD_APPROVER_TOKEN",
+  "timeoutMs": 5000,
   "adapters": {
     "refund": [ { "adapter": "stripe", "input": { "order": "${target}", "fixture": "stripe.json" } },
                 { "adapter": "ledger", "input": { "order": "${target}", "file": "ledger.csv" } } ],
@@ -102,7 +104,7 @@ First adapters and the exact facts they emit (policies depend on these names; `c
 
 Keys under `adapters` are request types; `${target}` and `${args.NAME}` are filled from the request.
 Relative paths are relative to the config file. `ovb guard serve --config guard.config.json [--port N]`
-refuses to start if the token variable is unset; with `--port 0` it prints
+refuses to start if either token variable is unset or both hold the same value; with `--port 0` it prints
 `listening http://127.0.0.1:PORT` on its first line of output.
 
 ## 4. HTTP API (Bun.serve, `127.0.0.1:7341` by default, bearer token required)
@@ -135,6 +137,10 @@ Answer:
 `A` is `a_<first 16 hex of sha256(canonical request)>`. Also: `POST /v1/approvals/:id`
 (`{ "approve": true, "approver": "maria" }`), `GET /v1/approvals?state=pending`,
 `GET /v1/receipts/:id`, `GET /v1/decisions?limit=50`, `GET /v1/health`, and `GET /` (the console).
+
+Two credentials: the agent token may check and read; only the approver token may approve or deny
+(the agent token gets 403). Otherwise an agent could approve its own held request (threat model R1).
+The `approver` name is a label, not an identity, until the hosted version adds per-person sign-in.
 
 Guard does not execute actions in v0: it needs no write credentials. The caller executes with
 `receipt.id` as its idempotency key before `validUntil`. A later version may re-read the facts at
