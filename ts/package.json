@@ -1,0 +1,16 @@
+{
+  "name": "openverifiers",
+  "version": "0.0.1",
+  "description": "OpenVerifiers kernel for Bun: evaluator, independent trace checker, verdicts, OVState",
+  "type": "module",
+  "license": "MIT",
+  "module": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "ovb": "src/cli.ts" },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "corpus": "uv run --project .. python scripts/corpus.py"
+  },
+  "devDependencies": { "bun-types": "1.4.2" }
+}
