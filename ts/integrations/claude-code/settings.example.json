@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun /ABSOLUTE/PATH/TO/ts/src/cli.ts doors hook stop --url http://127.0.0.1:7341 --task-file .snayu/task.json",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun /ABSOLUTE/PATH/TO/ts/src/cli.ts doors hook pretool --url http://127.0.0.1:7341 --tools Bash,Write",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
