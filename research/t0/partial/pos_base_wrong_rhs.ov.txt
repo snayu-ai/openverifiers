@@ -1,0 +1,20 @@
+package pwx
+type Key
+entity k: Key
+predicate vals(x: Key) -> {Real} world closed
+axiom pool: vals(k) = {0.5, 1}
+generator pick(x: Key) yields Real from vals(x)
+test pos_base_three {
+  scenario t uses pwx {
+    generator Q from pick(k)
+    fact 4 ^ Q = 3
+  }
+  query FIND ?Q
+}
+test pos_base_ge {
+  scenario u uses pwx {
+    generator Q from pick(k)
+    fact 4 ^ Q >= 2
+  }
+  query FIND ?Q
+}

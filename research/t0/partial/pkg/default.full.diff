@@ -1,0 +1,12 @@
+20c20
+<     #166 chem.organic.ozonolysis.unordered: ozonolysis(2-methylbut-1-ene, butanone, methanal)  (organic.ov:90)
+---
+>     #168 chem.organic.ozonolysis.unordered: ozonolysis(2-methylbut-1-ene, butanone, methanal)  (organic.ov:90)
+973c973
+<     #15 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 0 s, 12 kg*m/s)  (fixed_collisions.ov:31)
+---
+>     #18 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 0 s, 12 kg*m/s)  (fixed_collisions.ov:31)
+989c989
+<     #16 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 2 s, 12 kg*m/s)  (fixed_collisions.ov:31)
+---
+>     #17 physics.fixed_collisions.total_pair_momentum: pair_momentum(left, right, lab, 2 s, 12 kg*m/s)  (fixed_collisions.ov:31)

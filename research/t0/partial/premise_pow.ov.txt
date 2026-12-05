@@ -1,0 +1,22 @@
+package ppw
+type Box { q: Real, d: Real }
+predicate half(b: Box) world closed
+axiom a(b: Box): 4 ^ b.q = 2 -> half(b)
+predicate negh(b: Box) world closed
+axiom n(b: Box): (0 - 4) ^ b.q = 2 -> negh(b)
+predicate inv(b: Box) world closed
+axiom i(b: Box): 1 / b.d > 0 -> inv(b)
+predicate ninv(b: Box) world closed
+axiom j(b: Box): not 1 / b.d > 0 -> ninv(b)
+test prem {
+  scenario t uses ppw {
+    entity box: Box
+    fact box.q = 0.5
+    fact box.d = 0
+  }
+  query PROVE half(t.box)
+  query PROVE not half(t.box)
+  query PROVE negh(t.box)
+  query PROVE inv(t.box)
+  query PROVE ninv(t.box)
+}

@@ -1,0 +1,11 @@
+....                                                                     [100%]
+============================= slowest 5 durations ==============================
+1.64s call     tests/v1/test_bench_timing.py::test_ten_thousand_facts_under_5s
+1.38s call     tests/v1/test_bench_timing.py::test_ov_check_p95_under_300ms[examples/chem/q11.ov]
+0.05s call     tests/v1/test_bench_timing.py::test_ov_check_p95_under_300ms[examples/physics/newton2.ov]
+0.04s call     tests/v1/test_bench_timing.py::test_q11_under_1s
+
+(1 durations < 0.005s hidden.  Use -vv to show these durations.)
+4 passed, 791 deselected in 4.68s
+uv run pytest -q -m bench --durations=5  4.69s user 0.19s system 98% cpu 4.956 total
+exit 0

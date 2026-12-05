@@ -1,0 +1,19 @@
+HEAD=358bab4 (+ staged evidence/KNOWN_LIMITATIONS only)
+Sat Dec  5 21:47:16 +06 2026
+$ uv run ruff check .
+   1 Found
+   1 [*]
+  40 research
+[*] 197 fixable with `--fix` (7 unsafe fixes available with `--fix --unsafe-fixes`).
+$ uv run ruff check . (untracked research/t0/sec excluded)
+All checks passed!
+$ uv run mypy
+Success: no issues found in 170 source files
+$ uv run python scripts/tcb_size.py
+ 1105  trusted code lines (limit 1150); 1624 physical lines incl. docs
+  449  raw/formula.py: its own audited unit (limit 450)
+  595  exact-arithmetic unit: raw/surd.py, raw/interval.py, raw/numeric.py, raw/certificate.py, raw/qpi.py (limit 700)
+ 2149  all trusted code (limit 2300)
+exit 0
+$ uv run python scripts/check_reports.py
+reports: 38 checked, 0 placeholder(s)

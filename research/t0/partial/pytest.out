@@ -1,0 +1,51 @@
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 45%]
+........................................................................ [ 54%]
+........................................................................ [ 63%]
+....................s................................................... [ 72%]
+........................................................................ [ 81%]
+........................................................................ [ 91%]
+.................................
+[t0 partial] at_least: 240 generated cases checked (INCONSISTENT 84, PROVEN 54, REFUTED 0, UNKNOWN 102, refused 0)
+.
+[t0 partial] atom_arg: 240 generated cases checked (INCONSISTENT 60, PROVEN 60, REFUTED 0, UNKNOWN 120, refused 0)
+.
+[t0 partial] equation: 240 generated cases checked (INCONSISTENT 84, PROVEN 84, REFUTED 0, UNKNOWN 72, refused 0)
+.
+[t0 partial] interval: 240 generated cases checked (INCONSISTENT 60, PROVEN 53, REFUTED 0, UNKNOWN 127, refused 0)
+.
+[t0 partial] less: 240 generated cases checked (INCONSISTENT 54, PROVEN 54, REFUTED 0, UNKNOWN 132, refused 0)
+.
+[t0 partial] not_atom_arg: 240 generated cases checked (INCONSISTENT 0, PROVEN 60, REFUTED 0, UNKNOWN 180, refused 0)
+.
+[t0 partial] not_equal: 240 generated cases checked (INCONSISTENT 24, PROVEN 84, REFUTED 0, UNKNOWN 132, refused 0)
+.
+[t0 partial] rule_premise: 240 generated cases checked (INCONSISTENT 60, PROVEN 60, REFUTED 0, UNKNOWN 0, refused 120)
+.
+[t0 partial] solved_equation: 240 generated cases checked (INCONSISTENT 20, PROVEN 20, REFUTED 0, UNKNOWN 0, refused 200)
+.
+[t0 partial] nested equation: 1200 generated cases checked (INCONSISTENT 422, PROVEN 300, REFUTED 0, UNKNOWN 478, refused 0)
+.
+[t0 partial] nested interval: 1200 generated cases checked (INCONSISTENT 294, PROVEN 148, REFUTED 0, UNKNOWN 758, refused 0)
+.
+[t0 partial] nested less: 1200 generated cases checked (INCONSISTENT 334, PROVEN 212, REFUTED 0, UNKNOWN 654, refused 0)
+...........................  [100%]
+============================= slowest 12 durations =============================
+34.68s call     tests/v1/test_differential.py::test_trig_normal_form_and_derivatives_agree
+32.87s call     tests/v1/test_physics_waves.py::test_waves_decides_jee2025_phys_p1q7_without_drafts
+28.46s call     tests/v1/test_objects.py::test_symmetry_pruning_never_changes_a_verdict
+21.70s call     tests/v1/test_objects.py::test_reductions_never_change_a_definite_verdict
+21.66s call     tests/v1/test_integers.py::test_chemistry_balancing_with_whole_coefficients
+20.51s call     tests/v1/test_differential.py::test_ln_and_inverse_derivatives_match_finite_differences
+20.49s call     tests/v1/test_physics_optics.py::test_optics_decides_jee2025_phys_p2q6_without_drafts
+17.83s call     tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[interval]
+17.80s call     tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[less]
+17.61s call     tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[equation]
+13.93s call     tests/v1/test_checker.py::test_checker_kills_every_trace_mutant[q11_ov]
+11.52s call     tests/v1/test_checker.py::test_checker_kills_every_trace_mutant[q11]
+790 passed, 1 skipped, 4 deselected in 374.26s (0:06:14)
+uv run pytest -q --durations=12  355.14s user 15.16s system 98% cpu 6:14.72 total
+exit 0

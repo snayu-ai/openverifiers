@@ -1,0 +1,226 @@
+=== p1_neq.ov
+--- before (b538c05)
+research/t0/sec/p1_neq.ov:10:5: error[E403]: lowered rule is unsafe: rule 't.L10': literal 2: U_Q is already bound (use =)
+      fact 10 / Q != 3
+      ^^^^^^^^^^^^^^^^
+  hint: every variable must be bound by a premise before it is used in `not`, a comparison or arithmetic
+--- after (working tree)
+p1_neq.ov:12 [test neq_form]  query FIND ?Q
+  PROVEN  Q = 5  assumptions {}  trust {kernel}
+=== p2_prove.ov
+--- before (b538c05)
+p2_prove.ov:9 [test prove_eq]  query PROVE t.box.n / t.box.d = 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:10 [test prove_eq]  query PROVE t.box.n / t.box.d != 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:11 [test prove_eq]  query PROVE t.box.n / t.box.d < 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:12 [test prove_eq]  query PROVE t.box.n / t.box.d >= 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:21 [test check_fact_neq]  query FIND ?x WHERE u.box.n = ?x
+  INCONSISTENT  conflict: u.L17, u.L18, u.check.L19#2  trust {kernel}
+--- after (working tree)
+p2_prove.ov:9 [test prove_eq]  query PROVE t.box.n / t.box.d = 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:10 [test prove_eq]  query PROVE t.box.n / t.box.d != 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:11 [test prove_eq]  query PROVE t.box.n / t.box.d < 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:12 [test prove_eq]  query PROVE t.box.n / t.box.d >= 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+p2_prove.ov:21 [test check_fact_neq]  query FIND ?x WHERE u.box.n = ?x
+  INCONSISTENT  conflict: u.L17, u.L18, u.check.L19#2  trust {kernel}
+=== p3_units_nonzero.ov
+--- before (b538c05)
+p3_units_nonzero.ov:11 [test units_zero]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p3_units_nonzero.ov:19 [test units_nonzero]  query FIND ?v WHERE u.box.x = ?v
+  PROVEN  v = 14 m  assumptions {}  trust {kernel}
+p3_units_nonzero.ov:27 [test units_solve_divisor]  query FIND ?v WHERE w.box.o = ?v
+  PROVEN  v = 2 s  assumptions {}  trust {kernel}
+--- after (working tree)
+p3_units_nonzero.ov:11 [test units_zero]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p3_units_nonzero.ov:19 [test units_nonzero]  query FIND ?v WHERE u.box.x = ?v
+  PROVEN  v = 14 m  assumptions {}  trust {kernel}
+p3_units_nonzero.ov:27 [test units_solve_divisor]  query FIND ?v WHERE w.box.o = ?v
+  PROVEN  v = 2 s  assumptions {}  trust {kernel}
+=== p4_not_vs_neg.ov
+--- before (b538c05)
+p4_not_vs_neg.ov:13 [test lt_form]  query FIND ?Q
+  PROVEN  Q = 5  assumptions {}  trust {kernel}
+p4_not_vs_neg.ov:20 [test not_ge_form]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 5}
+p4_not_vs_neg.ov:28 [test prove_not]  query PROVE not w.box.n / w.box.d = 7
+  UNKNOWN (open_world)
+p4_not_vs_neg.ov:29 [test prove_not]  query PROVE w.box.n / w.box.d != 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+--- after (working tree)
+p4_not_vs_neg.ov:13 [test lt_form]  query FIND ?Q
+  PROVEN  Q = 5  assumptions {}  trust {kernel}
+p4_not_vs_neg.ov:20 [test not_ge_form]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 5}
+p4_not_vs_neg.ov:28 [test prove_not]  query PROVE not w.box.n / w.box.d = 7
+  UNKNOWN (open_world)
+p4_not_vs_neg.ov:29 [test prove_not]  query PROVE w.box.n / w.box.d != 7
+  REFUTED  assumptions {}  proof: 3 steps  trust {kernel}
+=== p5_pow_frac.ov
+--- before (b538c05)
+p5_pow_frac.ov:12 [test neg_base_half]  query FIND ?Q
+  PROVEN  Q = 0.5  assumptions {}  trust {kernel}
+p5_pow_frac.ov:19 [test pos_base_half]  query FIND ?Q
+  PROVEN  Q = 0.5  assumptions {}  trust {kernel}
+--- after (working tree)
+p5_pow_frac.ov:12 [test neg_base_half]  query FIND ?Q
+  UNKNOWN (open_world)  Q in {0.5}
+p5_pow_frac.ov:19 [test pos_base_half]  query FIND ?Q
+  UNKNOWN (open_world)  Q in {0.5}
+=== p6_nested.ov
+--- before (b538c05)
+p6_nested.ov:13 [test shifted_zero]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p6_nested.ov:21 [test shifted_nonzero]  query FIND ?v WHERE t2.box.x = ?v
+  PROVEN  v = 14  assumptions {}  trust {kernel}
+p6_nested.ov:29 [test inner_divisor_zero]  query FIND ?v WHERE u.box.x = ?v
+  UNKNOWN (open_world)
+p6_nested.ov:37 [test inner_divisor_nonzero]  query FIND ?v WHERE u2.box.x = ?v
+  PROVEN  v = 1  assumptions {}  trust {kernel}
+--- after (working tree)
+p6_nested.ov:13 [test shifted_zero]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p6_nested.ov:21 [test shifted_nonzero]  query FIND ?v WHERE t2.box.x = ?v
+  PROVEN  v = 14  assumptions {}  trust {kernel}
+p6_nested.ov:29 [test inner_divisor_zero]  query FIND ?v WHERE u.box.x = ?v
+  UNKNOWN (open_world)
+p6_nested.ov:37 [test inner_divisor_nonzero]  query FIND ?v WHERE u2.box.x = ?v
+  PROVEN  v = 1  assumptions {}  trust {kernel}
+=== p7_threeslot.ov
+--- before (b538c05)
+p7_threeslot.ov:14 [test zero_o_find_x]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:23 [test zero_x_find_o]  query FIND ?v WHERE t2.box.o = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:32 [test find_r_zero_o]  query FIND ?v WHERE t3.box.r = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:41 [test twice_zero_o]  query FIND ?v WHERE t4.box.x = ?v
+  UNKNOWN (open_world)
+--- after (working tree)
+p7_threeslot.ov:14 [test zero_o_find_x]  query FIND ?v WHERE t.box.x = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:23 [test zero_x_find_o]  query FIND ?v WHERE t2.box.o = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:32 [test find_r_zero_o]  query FIND ?v WHERE t3.box.r = ?v
+  UNKNOWN (open_world)
+p7_threeslot.ov:41 [test twice_zero_o]  query FIND ?v WHERE t4.box.x = ?v
+  UNKNOWN (open_world)
+=== p8_interval.ov
+--- before (b538c05)
+p8_interval.ov:12 [test interval_div]  query FIND ?Q
+  PROVEN  Q = 0  assumptions {}  trust {kernel}
+--- after (working tree)
+p8_interval.ov:12 [test interval_div]  query FIND ?Q
+  UNKNOWN (open_world)  Q in {0}
+=== p9_atom_arg.ov
+--- before (b538c05)
+p9_atom_arg.ov:14 [test atom_div]  query FIND ?Q
+  PROVEN  Q = 0  assumptions {}  trust {kernel}
+--- after (working tree)
+p9_atom_arg.ov:14 [test atom_div]  query FIND ?Q
+  UNKNOWN (open_world)  Q in {0}
+=== alias.ov
+--- before (b538c05)
+alias.ov:11 [test alias_one]  query FIND ?n WHERE t.box.numerator = ?n
+  INCONSISTENT  conflict: t.L8, t.L9  trust {kernel}
+--- after (working tree)
+alias.ov:11 [test alias_one]  query FIND ?n WHERE t.box.numerator = ?n
+  INCONSISTENT  conflict: t.L8, t.L9  trust {kernel}
+=== cand_div.ov
+--- before (b538c05)
+cand_div.ov:12 [test cand_zero]  query FIND ?Q
+  INCONSISTENT  conflict: t.Q.consistent  trust {kernel}
+--- after (working tree)
+cand_div.ov:12 [test cand_zero]  query FIND ?Q
+  INCONSISTENT  conflict: t.Q.consistent  trust {kernel}
+=== cand_div2.ov
+--- before (b538c05)
+cand_div2.ov:12 [test cand_zero_one]  query FIND ?Q
+  PROVEN  Q = 1  assumptions {}  trust {kernel}
+--- after (working tree)
+cand_div2.ov:12 [test cand_zero_one]  query FIND ?Q
+  PROVEN  Q = 1  assumptions {}  trust {kernel}
+=== premise_div.ov
+--- before (b538c05)
+premise_div.ov:11 [test premise_zero]  query FIND ?f WHERE t.box.flag = ?f
+  UNKNOWN (open_world)
+--- after (working tree)
+premise_div.ov:11 [test premise_zero]  query FIND ?f WHERE t.box.flag = ?f
+  UNKNOWN (open_world)
+=== ratio_divisor.ov
+--- before (b538c05)
+ratio_divisor.ov:11 [test zero_divisor]  query FIND ?d WHERE t.box.divisor = ?d
+  UNKNOWN (open_world)
+--- after (working tree)
+ratio_divisor.ov:11 [test zero_divisor]  query FIND ?d WHERE t.box.divisor = ?d
+  UNKNOWN (open_world)
+=== ratio.ov
+--- before (b538c05)
+ratio.ov:11 [test zero]  query FIND ?n WHERE t.box.numerator = ?n
+  UNKNOWN (open_world)
+--- after (working tree)
+ratio.ov:11 [test zero]  query FIND ?n WHERE t.box.numerator = ?n
+  UNKNOWN (open_world)
+=== pw3.ov
+--- before (b538c05)
+pw3.ov:12 [test pos_base_three]  query FIND ?Q
+  PROVEN  Q = 0.5  assumptions {}  trust {kernel}
+pw3.ov:19 [test pos_base_ge]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0.5, 1}
+--- after (working tree)
+pw3.ov:12 [test pos_base_three]  query FIND ?Q
+  UNKNOWN (open_world)  Q in {0.5}
+pw3.ov:19 [test pos_base_ge]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0.5, 1}
+=== prem_pow.ov
+--- before (b538c05)
+prem_pow.ov:17 [test prem]  query PROVE half(t.box)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+prem_pow.ov:18 [test prem]  query PROVE not half(t.box)
+  PROVEN  assumptions {}  proof: 1 steps  trust {kernel}
+prem_pow.ov:19 [test prem]  query PROVE negh(t.box)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+prem_pow.ov:20 [test prem]  query PROVE inv(t.box)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+prem_pow.ov:21 [test prem]  query PROVE ninv(t.box)
+  REFUTED  assumptions {}  proof: 0 steps  (closed world)  trust {kernel}
+--- after (working tree)
+prem_pow.ov:4:18: error[E402]: in an axiom, a power's exponent must be an integer number
+  axiom a(b: Box): 4 ^ b.q = 2 -> half(b)
+                   ^^^^^^^
+  hint: the rule layer computes integer powers only; non-integer or computed exponents need the object layer (a class)
+prem_pow.ov:4:18: error[E402]: in an axiom, a power's exponent must be an integer number
+  axiom a(b: Box): 4 ^ b.q = 2 -> half(b)
+                   ^^^^^^^
+  hint: the rule layer computes integer powers only; non-integer or computed exponents need the object layer (a class)
+=== misc.ov
+--- before (b538c05)
+misc.ov:15 [test notatom]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}
+misc.ov:22 [test zeropow]  query FIND ?Q
+  PROVEN  Q = 2  assumptions {}  trust {kernel}
+misc.ov:29 [test zeropow2]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}
+misc.ov:36 [test nested]  query FIND ?Q
+  PROVEN  Q = 2  assumptions {}  trust {kernel}
+misc.ov:43 [test openatom]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}
+--- after (working tree)
+misc.ov:15 [test notatom]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}
+misc.ov:22 [test zeropow]  query FIND ?Q
+  PROVEN  Q = 2  assumptions {}  trust {kernel}
+misc.ov:29 [test zeropow2]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}
+misc.ov:36 [test nested]  query FIND ?Q
+  PROVEN  Q = 2  assumptions {}  trust {kernel}
+misc.ov:43 [test openatom]  query FIND ?Q
+  UNKNOWN (missing_facts)  Q in {0, 2}

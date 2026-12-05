@@ -1,0 +1,5 @@
+1.68s call     tests/v1/test_bench_timing.py::test_ten_thousand_facts_under_5s
+1.40s call     tests/v1/test_bench_timing.py::test_ov_check_p95_under_300ms[examples/chem/q11.ov]
+0.05s call     tests/v1/test_bench_timing.py::test_ov_check_p95_under_300ms[examples/physics/newton2.ov]
+0.04s call     tests/v1/test_bench_timing.py::test_q11_under_1s
+4 passed, 766 deselected in 5.54s

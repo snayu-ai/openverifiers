@@ -255,3 +255,42 @@ milestone. Newest milestone first.
 - **Not covered:** the object layer's solvers (`objects/solve.py`, z3;
   `objects/qpi_lift.py`, sympy) were not tested for dropped side conditions here. The rule
   layer refuses `^` (E402) and has no `sqrt` or `ln` (E201).
+
+## Backlog T0, partial operations (2026-12-05, draft, branch `fix/t0-division`)
+
+- **Was: a false PROVEN at kernel trust for a value that makes an operation undefined.**
+  A FIND over a generator eliminates a candidate only when a statement about it is
+  *derivably* false, and calls the last candidate left PROVEN. A statement whose term has
+  no value (`1 / 0`, `0 ^ -1`, `(-4) ^ 0.5`) is false, but its negated form is false too,
+  so the candidate survived: `(-4) ^ Q = 2` gave PROVEN Q = 0.5
+  (`research/t0/sec/p5_pow_frac.ov`), `1 / Q in [0, 10]` and `good(1 / Q)` gave PROVEN
+  Q = 0 (`p8_interval.ov`, `p9_atom_arg.ov`). The same mechanism gave PROVEN Q = 0.5 for
+  `4 ^ Q = 3`, which is false (4 ^ 0.5 = 2): RawOV's `^` computes integer exponents only.
+  Cause: `lower/lower.py`, `_Lowering.component` with `contradiction` (untrusted).
+- **Status: fixed on the branch, not merged.** `lower.definedness`: for every statement
+  about unknowns that computes, a candidate whose terms have no value is *undecided*, and
+  an undecided candidate is never a value (the named cases give UNKNOWN). In an axiom, a
+  power whose exponent is not a constant integer is refused (E402,
+  `lower._integer_powers`): RawOV gave it no value, so `4 ^ b.q = 2 -> half(b)` with
+  q = 0.5 made `not half(box)` PROVEN. A `!=` statement about an unknown no longer fails
+  with E403 (`research/t0/sec/p1_neq.ov`). Tests: `tests/v1/test_t0_partial.py`
+  (generated: 6 expressions x 9 positions x 40 cases, and 5 nested wrappers of them in 3
+  positions: 5,760 cases; 526 wrong at `b538c05`, 0 now, among them false INCONSISTENTs
+  from `x ^ 0.5` in a rule premise).
+- **Open: the positive-base twin is now UNKNOWN, not PROVEN.** `4 ^ Q = 2` with Q in
+  {0.5, 1} was PROVEN Q = 0.5, which is true, but OV never checked it (the step was "the
+  other candidate is false", and the same step proved `4 ^ Q = 3`). OV can prove it only
+  if `raw/builtins.py` computes rational exponents with a rational result: trusted code,
+  a founder decision.
+- **Open: OV's partial semantics in negations.** A comparison over a term with no value is
+  false, and so is its negated comparison (`not 1 / b.d > 0` lowers to `1 / b.d <= 0`).
+  So `PROVE t.box.n / t.box.d != 7` with d = 0 is REFUTED, and a candidate is eliminated
+  by `_undefined` only for `/` by zero and `0 ^ negative` in a comparison statement (not in
+  an interval or an atom argument; there it is undecided, so UNKNOWN). Whether `not`
+  over an undefined term is true is a meaning question.
+- **Not covered:** a scenario statement with no unknowns whose term has no value is
+  neither checked nor refuted (the scenario stays consistent); it gives no value, so it
+  cannot make a false PROVEN value, but an INCONSISTENT may be missed. The object layer
+  was probed, not tested: `y = 1 / x`, `sqrt`, `ln`, `x ^ 0.5` with x = 0 or negative give
+  UNKNOWN (the exact re-check rejects z3's model; `research/t0/partial/object_layer.ov.txt`).
+  The rule layer has no `sqrt`, `ln` or `log`.

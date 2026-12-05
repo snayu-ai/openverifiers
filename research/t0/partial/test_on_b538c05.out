@@ -1,0 +1,30 @@
+[t0 partial] at_least: 240 generated cases checked (INCONSISTENT 84, PROVEN 72, REFUTED 0, UNKNOWN 84, refused 0)
+[t0 partial] atom_arg: 240 generated cases checked (INCONSISTENT 60, PROVEN 104, REFUTED 0, UNKNOWN 76, refused 0)
+[t0 partial] equation: 240 generated cases checked (INCONSISTENT 84, PROVEN 104, REFUTED 0, UNKNOWN 52, refused 0)
+[t0 partial] interval: 240 generated cases checked (INCONSISTENT 60, PROVEN 96, REFUTED 0, UNKNOWN 84, refused 0)
+[t0 partial] less: 240 generated cases checked (INCONSISTENT 54, PROVEN 68, REFUTED 0, UNKNOWN 118, refused 0)
+[t0 partial] not_atom_arg: 240 generated cases checked (INCONSISTENT 0, PROVEN 96, REFUTED 0, UNKNOWN 144, refused 0)
+[t0 partial] not_equal: 240 generated cases checked (INCONSISTENT 0, PROVEN 0, REFUTED 0, UNKNOWN 0, refused 240)
+[t0 partial] rule_premise: 240 generated cases checked (INCONSISTENT 144, PROVEN 96, REFUTED 0, UNKNOWN 0, refused 0)
+[t0 partial] solved_equation: 240 generated cases checked (INCONSISTENT 20, PROVEN 20, REFUTED 0, UNKNOWN 0, refused 200)
+[t0 partial] nested equation: 1200 generated cases checked (INCONSISTENT 422, PROVEN 392, REFUTED 0, UNKNOWN 386, refused 0)
+[t0 partial] nested interval: 1200 generated cases checked (INCONSISTENT 294, PROVEN 362, REFUTED 0, UNKNOWN 544, refused 0)
+[t0 partial] nested less: 1200 generated cases checked (INCONSISTENT 334, PROVEN 286, REFUTED 0, UNKNOWN 580, refused 0)
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[at_least]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[atom_arg]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[equation]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[interval]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[less]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[not_atom_arg]
+FAILED tests/v1/test_t0_partial.py::test_undefined_value_is_never_proven[rule_premise]
+FAILED tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[equation]
+FAILED tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[interval]
+FAILED tests/v1/test_t0_partial.py::test_nested_undefined_value_is_never_proven[less]
+FAILED tests/v1/test_t0_partial.py::test_named_case_is_not_proven[p5_neg_base]
+FAILED tests/v1/test_t0_partial.py::test_named_case_is_not_proven[p8_interval]
+FAILED tests/v1/test_t0_partial.py::test_named_case_is_not_proven[p9_atom_arg]
+FAILED tests/v1/test_t0_partial.py::test_named_case_is_not_proven[pos_base_wrong_rhs]
+FAILED tests/v1/test_t0_partial.py::test_named_case_files - AssertionError: p...
+FAILED tests/v1/test_t0_partial.py::test_positive_base_twin_is_unknown_not_proven
+FAILED tests/v1/test_t0_partial.py::test_axiom_power_with_non_integer_exponent_is_refused
+17 failed, 8 passed in 70.16s (0:01:10)

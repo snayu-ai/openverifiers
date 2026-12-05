@@ -1,0 +1,44 @@
+package msc
+type Key
+entity k: Key
+predicate vals(x: Key) -> {Real} world closed
+axiom pool: vals(k) = {0, 2}
+generator pick(x: Key) yields Real from vals(x)
+predicate good(x: Real) world open
+predicate cgood(x: Real) world closed
+axiom one: cgood(1)
+test notatom {
+  scenario t uses msc {
+    generator Q from pick(k)
+    fact not cgood(1 / Q)
+  }
+  query FIND ?Q
+}
+test zeropow {
+  scenario u uses msc {
+    generator Q from pick(k)
+    fact Q ^ (0 - 1) = 0.5
+  }
+  query FIND ?Q
+}
+test zeropow2 {
+  scenario u2 uses msc {
+    generator Q from pick(k)
+    fact Q ^ (0 - 1) in [0, 1]
+  }
+  query FIND ?Q
+}
+test nested {
+  scenario w uses msc {
+    generator Q from pick(k)
+    fact abs(1 / Q) + 1 > 0
+  }
+  query FIND ?Q
+}
+test openatom {
+  scenario x uses msc {
+    generator Q from pick(k)
+    fact good(1 / Q)
+  }
+  query FIND ?Q
+}

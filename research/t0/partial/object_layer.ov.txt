@@ -1,0 +1,49 @@
+package objp
+fact type Recip {
+  property x: Real
+  property y: Real
+  invariant def: y = 1 / x
+}
+fact type Root {
+  property x: Real
+  property y: Real
+  invariant def: y = sqrt(x)
+}
+fact type Log {
+  property x: Real
+  property y: Real
+  invariant def: y = ln(x)
+}
+fact type Pow {
+  property x: Real
+  property y: Real
+  invariant def: y = x ^ 0.5
+}
+test recip_zero {
+  scenario a uses objp { }
+  query FIND ?y WHERE Recip{ x = 0, y = ?y }
+}
+test recip_find_x {
+  scenario b uses objp { }
+  query FIND ?x WHERE Recip{ x = ?x, y = 0 }
+}
+test root_neg {
+  scenario c uses objp { }
+  query FIND ?y WHERE Root{ x = -4, y = ?y }
+}
+test log_zero {
+  scenario d uses objp { }
+  query FIND ?y WHERE Log{ x = 0, y = ?y }
+}
+test log_neg {
+  scenario e uses objp { }
+  query FIND ?y WHERE Log{ x = -1, y = ?y }
+}
+test pow_neg {
+  scenario f uses objp { }
+  query FIND ?y WHERE Pow{ x = -4, y = ?y }
+}
+test recip_ok {
+  scenario g uses objp { }
+  query FIND ?y WHERE Recip{ x = 4, y = ?y }
+}
