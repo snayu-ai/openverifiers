@@ -1,0 +1,1 @@
+{"id":"ch_123","object":"charge","amount":60000,"amount_captured":60000,"amount_refunded":5000,"currency":"USD","paid":true,"status":"succeeded","created":1793872800,"disputed":false,"metadata":{"order_id":"order_1042"}}

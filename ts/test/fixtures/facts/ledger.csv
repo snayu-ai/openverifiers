@@ -1,0 +1,6 @@
+order,kind,amount_cents
+order_1042,paid,60000
+order_9,paid,100
+"order_1042",refund,5000
+order_1042,store_credit,250
+order_1042,refund,"1,0"

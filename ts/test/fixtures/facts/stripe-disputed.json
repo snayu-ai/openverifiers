@@ -1,0 +1,1 @@
+{"object":"list","data":[{"id":"ch_9","amount":1000,"amount_captured":1000,"amount_refunded":0,"currency":"usd","paid":true,"status":"succeeded","created":1793872800,"disputed":true,"dispute":{"status":"needs_response"},"metadata":{"order_id":"order_7"}}]}

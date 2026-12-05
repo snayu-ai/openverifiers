@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toKernelFact } from "../src/facts/kernel.ts";
 import type { AdapterResult, FactRecord } from "../src/facts/types.ts";
-import { builtinAdapters, gitAdapter, junitAdapter, testsAdapter } from "../src/facts/index.ts";
+import { builtinAdapters, gitAdapter, junitAdapter, ledgerAdapter, stripeAdapter, testsAdapter } from "../src/facts/index.ts";
 
 const FIX = join(import.meta.dir, "fixtures", "facts");
 const NOW = "2026-12-05T10:00:00.000Z";
@@ -131,5 +131,57 @@ describe("junit", () => {
     const fs = ok(await junitAdapter.collect({ file: p, commit, now: NOW }), "junit");
     expect(show(fs)).toContain('test_case_failed(c_a1b2c3d4e5f6,"s (suite reports 2 failures)")');
     expect(fs.some((f) => f.pred === "tests_passed")).toBe(false);
+  });
+});
+
+describe("ledger", () => {
+  test("sums per kind from CSV (quotes, other orders ignored) and JSON", async () => {
+    const fs = ok(await ledgerAdapter.collect({ file: join(FIX, "ledger-ok.csv"), order: "order_1042", now: NOW }), "ledger");
+    expect(show(fs)).toEqual(["ledger_paid_cents(order_1042,60000)", "ledger_refunded_cents(order_1042,5500)", "store_credit_cents(order_1042,250)"]);
+    expect(new Set(fs.map((f) => f.source.contentHash)).size).toBe(1);
+    const j = ok(await ledgerAdapter.collect({ file: join(FIX, "ledger.json"), order: "order_5", now: NOW }), "ledger");
+    expect(show(j)).toEqual(["ledger_paid_cents(order_5,1200)", "ledger_refunded_cents(order_5,200)", "store_credit_cents(order_5,0)"]);
+  });
+  test("the hash covers only the rows used", async () => {
+    const a = ok(await ledgerAdapter.collect({ file: join(FIX, "ledger-ok.csv"), order: "order_1042", now: NOW }), "ledger");
+    const p = join(scratch, "l2.csv");
+    writeFileSync(p, "order,kind,amount_cents\norder_1042,paid,60000\nother,paid,5\norder_1042,refund,5000\norder_1042,store_credit,250\norder_1042,refund,500\n");
+    const b = ok(await ledgerAdapter.collect({ file: p, order: "order_1042", now: NOW }), "ledger");
+    expect(b[0]!.source.contentHash).toBe(a[0]!.source.contentHash);
+  });
+  test("bad amount in the order's rows, unknown order, missing columns, missing file", async () => {
+    expect(bad(await ledgerAdapter.collect({ file: join(FIX, "ledger.csv"), order: "order_1042" })).facts).toEqual([]);
+    bad(await ledgerAdapter.collect({ file: join(FIX, "ledger-ok.csv"), order: "nobody" }));
+    const p = join(scratch, "l3.csv");
+    writeFileSync(p, "a,b\n1,2\n");
+    bad(await ledgerAdapter.collect({ file: p, order: "x" }));
+    bad(await ledgerAdapter.collect({ file: join(FIX, "none.csv"), order: "x" }));
+  });
+});
+
+describe("stripe", () => {
+  const now = "2026-12-05T10:00:00Z";
+  test("fixture charge", async () => {
+    const fs = ok(await stripeAdapter.collect({ order: "order_1042", chargeId: "ch_123", fixture: join(FIX, "stripe-charge.json"), now: NOW }), "stripe");
+    expect(show(fs)).toEqual(["paid_cents(order_1042,60000)", "stripe_refunded_cents(order_1042,5000)", "charge_age_days(order_1042,30)", "not dispute_open(order_1042)", "currency(order_1042,usd)"]);
+    expect(fs[0]!.source.uri).toBe("stripe:charge/ch_123");
+    void now;
+  });
+  test("age follows the injected clock; open dispute from a list", async () => {
+    const fs = ok(await stripeAdapter.collect({ order: "order_7", fixture: join(FIX, "stripe-disputed.json"), now: NOW }), "stripe");
+    expect(fs.find((f) => f.pred === "dispute_open")?.neg).toBeUndefined();
+    const later = await stripeAdapter.collect({ order: "order_7", fixture: join(FIX, "stripe-disputed.json"), now: "2027-01-05T10:00:00.000Z" });
+    expect(later.facts.find((f) => f.pred === "charge_age_days")?.args[1]).toBe(61);
+  });
+  test("live keys and odd keys are refused without any network call; no source; ambiguity", async () => {
+    const live = bad(await stripeAdapter.collect({ order: "o", apiKey: "sk_live_abc123" }));
+    expect(live.errors[0]!.message).toContain("live");
+    expect(JSON.stringify(live)).not.toContain("abc123");
+    bad(await stripeAdapter.collect({ order: "o", apiKey: "rk_live_abc" }));
+    bad(await stripeAdapter.collect({ order: "o", apiKey: "pk_test_abc" }));
+    bad(await stripeAdapter.collect({ order: "o" }));
+    bad(await stripeAdapter.collect({ order: "o", fixture: join(FIX, "stripe-two.json") }));
+    bad(await stripeAdapter.collect({ order: "other", fixture: join(FIX, "stripe-charge.json") }));
+    bad(await stripeAdapter.collect({ order: "o", fixture: join(FIX, "nope.json") }));
   });
 });
