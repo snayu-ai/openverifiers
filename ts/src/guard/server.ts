@@ -11,8 +11,11 @@
  *   GET  /v1/health
  *   GET  /                         the console (no data; it calls /v1 with the token you enter)
  *
- * Every /v1 route needs `Authorization: Bearer <token>` (compared in constant time). Bodies
- * are limited to 256 KB and 32 levels of nesting. No CORS headers are sent.
+ * Two credentials (finding R1: one token would let a prompt-injected agent approve its own held
+ * request). The agent token may check and read; the approver token may read and is the only
+ * one that may approve or deny (the agent token gets 403). Tokens are compared in constant
+ * time. The approver name in an approval body is a label, not an identity. Bodies are limited
+ * to 256 KB and 32 levels of nesting. No CORS headers are sent.
  */
 
 import { timingSafeEqual } from "node:crypto";
@@ -86,7 +89,24 @@ function receiptGraph(guard: Guard, id: string): string | null {
   return svg(answerGraph(run, graphQuestion(r)).graph);
 }
 
-export function handler(guard: Guard, token: string) {
+export interface Tokens {
+  /** The agent's token: check and read. */
+  agent: string;
+  /** The approver's token: read, approve and deny. */
+  approver: string;
+}
+
+/** Refuse a token pair that would let one credential do both jobs. */
+export function checkTokens(t: Tokens): string | null {
+  if (!t.agent) return "the agent token is empty";
+  if (!t.approver) return "the approver token is empty";
+  if (t.agent === t.approver) return "the agent and approver tokens are the same";
+  return null;
+}
+
+export function handler(guard: Guard, tokens: Tokens) {
+  const bad = checkTokens(tokens);
+  if (bad) throw new Error(`refusing to serve: ${bad}`);
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -107,7 +127,9 @@ export function handler(guard: Guard, token: string) {
       if (!path.startsWith("/v1/")) return error(404, "not found");
       const auth = req.headers.get("authorization");
       const given = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
-      if (!tokenMatches(given, token)) return new Response(JSON.stringify({ error: "missing or wrong bearer token" }), { status: 401, headers: { ...JSON_HEADERS, "www-authenticate": "Bearer" } });
+      const isApprover = tokenMatches(given, tokens.approver);
+      const isAgent = tokenMatches(given, tokens.agent);
+      if (!isApprover && !isAgent) return new Response(JSON.stringify({ error: "missing or wrong bearer token" }), { status: 401, headers: { ...JSON_HEADERS, "www-authenticate": "Bearer" } });
 
       if (path === "/v1/check") {
         if (req.method !== "POST") return error(405, "POST only");
@@ -137,6 +159,7 @@ export function handler(guard: Guard, token: string) {
           return row ? json({ approval: row }) : error(404, "no such approval");
         }
         if (req.method !== "POST") return error(405, "GET or POST");
+        if (!isApprover) return error(403, "approving or denying needs the approver token, not the agent token");
         const body = await readJson(req);
         if (!isRecord(body) || typeof body.approve !== "boolean" || typeof body.approver !== "string" || !/^[A-Za-z0-9_.@-]{1,100}$/.test(body.approver)) {
           return error(400, 'body must be { "approve": true|false, "approver": "name" } (name: letters, digits, _ . @ -)');
@@ -163,13 +186,13 @@ export function handler(guard: Guard, token: string) {
   };
 }
 
-export function serve(guard: Guard, token: string, port = DEFAULT_PORT): Server<undefined> {
-  if (!token) throw new Error("refusing to serve without a token");
+export function serve(guard: Guard, tokens: Tokens, port = DEFAULT_PORT): Server<undefined> {
+  const fetch = handler(guard, tokens);
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
     maxRequestBodySize: MAX_BODY + 1024,
-    fetch: handler(guard, token),
+    fetch,
     error: (e) => error(500, e.message),
   });
 }

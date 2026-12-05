@@ -28,15 +28,15 @@ a { color:var(--accent); cursor:pointer; text-decoration:underline; }
 .card { background:var(--pane); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:8px 0; }
 .graph { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; }
 .err { color:var(--bad); }
-form.inline { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+form.inline, div.inline { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 `;
 
 const SCRIPT = `
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const token = () => sessionStorage.getItem("guardToken") || "";
-async function api(path, opts = {}) {
-  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), authorization: "Bearer " + token(), "content-type": "application/json" } });
+async function api(path, opts = {}, bearer) {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), authorization: "Bearer " + (bearer || token()), "content-type": "application/json" } });
   if (r.status === 401) throw new Error("token refused (401)");
   return r;
 }
@@ -76,14 +76,16 @@ async function loadApprovals() {
     card.append(el("div", "needs approval because: " + a.reasons.join(", "), ""));
     card.append(el("div", a.id + " · " + a.action + " · since " + a.createdAt, "mono soft"));
     const form = el("form", null, "inline");
-    const who = el("input"); who.placeholder = "your name"; who.required = true; who.pattern = "[A-Za-z0-9_.@-]{1,100}";
+    const who = el("input"); who.placeholder = "your name (a label)"; who.required = true; who.pattern = "[A-Za-z0-9_.@-]{1,100}";
     const yes = el("button", "Approve", "ok"); yes.type = "button";
     const no = el("button", "Deny", "bad"); no.type = "button";
     const msg = el("span", "", "soft");
     const send = async (approve) => {
       if (!who.reportValidity()) return;
+      const approverToken = $("approverToken").value;
+      if (!approverToken) { msg.textContent = "Enter the approver token above first."; return; }
       try {
-        const r = await api("/v1/approvals/" + a.id, { method: "POST", body: JSON.stringify({ approve, approver: who.value }) });
+        const r = await api("/v1/approvals/" + a.id, { method: "POST", body: JSON.stringify({ approve, approver: who.value }) }, approverToken);
         const out = await r.json();
         msg.textContent = r.ok ? (approve ? "Approved. The agent's next check of the same request is allowed." : "Denied.") : (out.error || "failed");
         await refresh();
@@ -155,9 +157,12 @@ export function consolePage(nonce: string): string {
 <style nonce="${nonce}">${STYLE}</style>
 </head><body><main>
 <header><h1>Snayu Guard</h1><span class="soft" id="bundle"></span></header>
-<form id="tokenForm" class="inline"><input id="token" type="password" autocomplete="off" placeholder="Guard token" aria-label="Guard token"><button type="submit">Use token</button><button type="button" id="refresh">Refresh</button><span id="status" class="soft"></span></form>
+<form id="tokenForm" class="inline"><input id="token" type="password" autocomplete="off" placeholder="Guard token (to read)" aria-label="Guard token"><button type="submit">Use token</button><button type="button" id="refresh">Refresh</button><span id="status" class="soft"></span></form>
 <p class="soft">Each decision comes from the policy run by the Bun kernel; its trace is re-checked by the independent checker before any answer is read. Policies are lowered by the Python front end, which is untrusted; Guard policies use comparisons and arithmetic on known values only. A receipt proves what the policy says about the facts Guard read, not that the facts were true at the source.</p>
-<h2>Waiting for approval</h2><div id="approvals"></div>
+<h2>Waiting for approval</h2>
+<p class="soft">Approving or denying needs the approver token, a credential separate from the agent's. It is kept in this page only, never stored. The name you type is recorded as a label, not checked as an identity.</p>
+<div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"></div>
+<div id="approvals"></div>
 <h2>Decisions</h2>
 <table><thead><tr><th>time</th><th>request</th><th>target</th><th>actor</th><th>decision</th><th>reasons / missing</th><th>receipt</th><th>took</th></tr></thead><tbody id="decisions"></tbody></table>
 <h2>Receipt</h2><div id="receipt"><p class="soft">Pick a receipt above.</p></div>

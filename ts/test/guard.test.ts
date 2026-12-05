@@ -17,6 +17,9 @@ import { generateKeys, type KeyPair, keygen, loadKeys } from "../src/guard/keys.
 import { type Receipt, statement, verifyReceipt } from "../src/guard/receipt.ts";
 import { FIXTURES, fakeRegistry } from "./fixtures/guard/fakes.ts";
 
+/** Example customer policies: unapproved by nature, so they live in drafts/ (gate D-025). */
+const POLICIES = join(TS_DIR, "..", "drafts", "policies", "guard");
+
 let signer: KeyPair;
 let guardKey: KeyPair;
 let refundProgram: unknown;
@@ -34,7 +37,7 @@ const REFUND_ADAPTERS = {
 };
 
 beforeAll(async () => {
-  [refundProgram, doneProgram] = await Promise.all([compilePolicy(join(TS_DIR, "policies/refund.ov")), compilePolicy(join(TS_DIR, "policies/done.ov"))]);
+  [refundProgram, doneProgram] = await Promise.all([compilePolicy(join(POLICIES, "refund.ov")), compilePolicy(join(POLICIES, "done.ov"))]);
   signer = (await generateKeys()).pair;
   guardKey = (await generateKeys()).pair;
   refundBundle = await makeBundle(refundProgram, { name: "refund", version: "0.1.0" }, signer);
@@ -345,6 +348,7 @@ describe("latency", () => {
 
 describe("HTTP API", () => {
   const TOKEN = "test-token-0123456789";
+  const APPROVER = "approver-token-9876543210";
   let guard: Guard;
   let server: ReturnType<typeof serve>;
   let base: string;
@@ -361,7 +365,7 @@ describe("HTTP API", () => {
       JSON.stringify({ bundle: "bundle.json", trustedKeys: [signer.publicKey], keyDir: "keys", db: "guard.db", timeoutMs: 2000, adapters: { refund: [{ adapter: "stripe", input: { order: "${target}", fixture: join(FIXTURES, "stripe.json") } }, { adapter: "ledger", input: { order: "${target}", file: join(FIXTURES, "ledger.json") } }] } }),
     );
     guard = await Guard.open(join(dir, "guard.config.json"), { registry: fakeRegistry() });
-    server = serve(guard, TOKEN, 0);
+    server = serve(guard, { agent: TOKEN, approver: APPROVER }, 0);
     base = `http://127.0.0.1:${server.port}`;
   });
   afterAll(() => {
@@ -375,6 +379,12 @@ describe("HTTP API", () => {
     expect((await call("/v1/health", {}, "x")).status).toBe(401);
     expect((await check({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 100 } }).then(() => call("/v1/decisions", {}, null))).status).toBe(401);
     expect((await call("/v1/health")).status).toBe(200);
+    expect((await call("/v1/decisions", {}, APPROVER)).status).toBe(200);
+  });
+
+  test("serve() refuses a token pair that is empty or the same value", () => {
+    expect(() => serve(guard, { agent: TOKEN, approver: TOKEN }, 0)).toThrow("the same");
+    expect(() => serve(guard, { agent: TOKEN, approver: "" }, 0)).toThrow("empty");
   });
 
   test("POST /v1/check gives the decision and a receipt that verifies", async () => {
@@ -402,9 +412,14 @@ describe("HTTP API", () => {
     expect(held.reasons).toEqual(["over_approval_limit"]);
     const pending = await (await call("/v1/approvals?state=pending")).json();
     expect(pending.approvals.map((a: { id: string }) => a.id)).toContain(held.approvalId);
+    // The agent's own token cannot approve its held request (finding R1).
+    const self = await call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: true, approver: "finance-agent-3" }) });
+    expect(self.status).toBe(403);
+    expect((await (await call(`/v1/approvals/${held.approvalId}`)).json()).approval.state).toBe("pending");
+    expect((await check(req).then((r) => r.json())).decision).toBe("hold");
     const [a, b] = await Promise.all([
-      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) }),
-      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: false, approver: "omar" }) }),
+      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) }, APPROVER),
+      call(`/v1/approvals/${held.approvalId}`, { method: "POST", body: JSON.stringify({ approve: false, approver: "omar" }) }, APPROVER),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const row = (await (await call(`/v1/approvals/${held.approvalId}`)).json()).approval;
@@ -423,8 +438,8 @@ describe("HTTP API", () => {
     expect((await call("/v1/check", { method: "POST", body: "[".repeat(5000) + "]".repeat(5000) })).status).toBe(400);
     expect((await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 1.5 } }) })).status).toBe(400);
     expect((await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "nope" }) })).status).toBe(400);
-    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) })).status).toBe(404);
-    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: "yes" }) })).status).toBe(400);
+    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: true, approver: "maria" }) }, APPROVER)).status).toBe(404);
+    expect((await call(`/v1/approvals/apr_0000000000000000`, { method: "POST", body: JSON.stringify({ approve: "yes" }) }, APPROVER)).status).toBe(400);
     expect((await call("/v1/check")).status).toBe(405);
     expect((await call("/v1/nothing")).status).toBe(404);
     const ok = await check({ kind: "action", type: "refund", target: "order_1001", args: { amount_cents: 45000 } });
@@ -456,14 +471,31 @@ describe("CLI", () => {
     writeFileSync(join(dir, "bundle.json"), JSON.stringify(refundBundle));
   });
 
+  const serveWith = async (agent: string, approver: string) => {
+    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: agent, SNAYU_GUARD_APPROVER_TOKEN: approver }, stderr: "pipe", stdout: "pipe" });
+    return { code: await p.exited, err: await new Response(p.stderr).text() };
+  };
+
   test("serve refuses to start without the token variable", async () => {
-    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: "" }, stderr: "pipe", stdout: "pipe" });
-    expect(await p.exited).toBe(2);
-    expect(await new Response(p.stderr).text()).toContain("SNAYU_GUARD_TOKEN");
+    const r = await serveWith("", "approver-token");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("SNAYU_GUARD_TOKEN");
+  });
+
+  test("serve refuses to start without the approver token variable", async () => {
+    const r = await serveWith("cli-token", "");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("SNAYU_GUARD_APPROVER_TOKEN");
+  });
+
+  test("serve refuses to start when both tokens hold the same value", async () => {
+    const r = await serveWith("same-token", "same-token");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("same value");
   });
 
   test("serve --port 0 prints the address first; check, then receipt verify prints ok and the statement", async () => {
-    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: "cli-token" }, stdout: "pipe", stderr: "pipe" });
+    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", join(dir, "guard.config.json"), "--port", "0"], { env: { ...process.env, SNAYU_GUARD_TOKEN: "cli-token", SNAYU_GUARD_APPROVER_TOKEN: "cli-approver-token" }, stdout: "pipe", stderr: "pipe" });
     try {
       const reader = p.stdout.getReader();
       let out = "";

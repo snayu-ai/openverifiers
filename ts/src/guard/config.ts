@@ -1,7 +1,8 @@
 /**
  * `guard.config.json` (GUARD.md section 3a). Relative paths are relative to the config file.
- * Beyond the contract's fields: `deny` (bundle or policy hashes refused locally) and
- * `fixtureAdapter` (enable the demo `fixture` adapter).
+ * Beyond the contract's fields: `approverTokenEnv` (default SNAYU_GUARD_APPROVER_TOKEN: the
+ * approver's token, separate from the agent's), `deny` (bundle or policy hashes refused
+ * locally) and `fixtureAdapter` (enable the demo `fixture` adapter).
  */
 
 import { readFileSync } from "node:fs";
@@ -18,6 +19,8 @@ export interface GuardConfig {
   keyDir: string;
   db: string;
   tokenEnv: string;
+  /** The variable holding the approver token, a separate credential (finding R1). */
+  approverTokenEnv: string;
   timeoutMs: number;
   adapters: Record<string, AdapterCall[]>;
   deny: string[];
@@ -56,6 +59,7 @@ export function loadConfig(path: string): GuardConfig {
     keyDir: resolve(dir, str("keyDir", ".snayu/keys")),
     db: resolve(dir, str("db", ".snayu/guard.db")),
     tokenEnv: str("tokenEnv", "SNAYU_GUARD_TOKEN"),
+    approverTokenEnv: str("approverTokenEnv", "SNAYU_GUARD_APPROVER_TOKEN"),
     timeoutMs,
     adapters,
     deny: deny as string[],

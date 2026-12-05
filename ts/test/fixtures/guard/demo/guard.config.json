@@ -4,6 +4,7 @@
   "keyDir": ".snayu/keys",
   "db": ".snayu/guard.db",
   "tokenEnv": "SNAYU_GUARD_TOKEN",
+  "approverTokenEnv": "SNAYU_GUARD_APPROVER_TOKEN",
   "timeoutMs": 5000,
   "fixtureAdapter": true,
   "adapters": {

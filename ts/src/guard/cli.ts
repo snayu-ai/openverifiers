@@ -95,13 +95,22 @@ export async function guardMain(argv: string[]): Promise<number> {
     const port = p.opts.port === undefined ? DEFAULT_PORT : Number(p.opts.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) return usage();
     const config = loadConfig(p.opts.config);
-    const token = process.env[config.tokenEnv];
-    if (!token) {
-      console.error(`refusing to start: set ${config.tokenEnv} to the API token`);
+    const agent = process.env[config.tokenEnv];
+    const approver = process.env[config.approverTokenEnv];
+    if (!agent) {
+      console.error(`refusing to start: set ${config.tokenEnv} to the agent's API token`);
+      return 2;
+    }
+    if (!approver) {
+      console.error(`refusing to start: set ${config.approverTokenEnv} to the approver token (a separate credential from ${config.tokenEnv})`);
+      return 2;
+    }
+    if (agent === approver) {
+      console.error(`refusing to start: ${config.tokenEnv} and ${config.approverTokenEnv} hold the same value; an agent could approve its own requests`);
       return 2;
     }
     const guard = await Guard.open(p.opts.config);
-    const server = serve(guard, token, port);
+    const server = serve(guard, { agent, approver }, port);
     console.log(`listening http://127.0.0.1:${server.port}`);
     const problems = await guard.bundleProblems();
     const m = guard.bundle.manifest;
