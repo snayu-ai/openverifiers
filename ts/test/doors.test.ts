@@ -269,3 +269,110 @@ describe("PreToolUse hook", () => {
     expect(JSON.parse(d.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
   });
 });
+
+// ---------- MCP server ----------
+
+class McpProc {
+  proc!: ReturnType<typeof Bun.spawn>;
+  private lines: string[] = [];
+  private waiters: ((l: string) => void)[] = [];
+  constructor(url: string) {
+    this.proc = Bun.spawn(["bun", CLI, "doors", "mcp", "--url", url], {
+      env: { ...process.env, SNAYU_GUARD_TOKEN: TOKEN },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    (async () => {
+      let buf = "";
+      const dec = new TextDecoder();
+      for await (const c of this.proc.stdout as ReadableStream<Uint8Array>) {
+        buf += dec.decode(c, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const l = buf.slice(0, i);
+          buf = buf.slice(i + 1);
+          const w = this.waiters.shift();
+          if (w) w(l);
+          else this.lines.push(l);
+        }
+      }
+    })();
+  }
+  sendRaw(s: string) {
+    (this.proc.stdin as import("bun").FileSink).write(s + "\n");
+    (this.proc.stdin as import("bun").FileSink).flush();
+  }
+  next(): Promise<any> {
+    const l = this.lines.shift();
+    if (l !== undefined) return Promise.resolve(JSON.parse(l));
+    return new Promise((res) => this.waiters.push((x) => res(JSON.parse(x))));
+  }
+  async rpc(method: string, params?: object, id: number = 1): Promise<any> {
+    this.sendRaw(JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }));
+    return this.next();
+  }
+  async close(): Promise<number> {
+    (this.proc.stdin as import("bun").FileSink).end();
+    return this.proc.exited;
+  }
+}
+
+describe("MCP server", () => {
+  test("initialize, notification, ping, tools/list", async () => {
+    const s = stub();
+    const m = new McpProc(s.url);
+    const init = await m.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } });
+    expect(init.result.protocolVersion).toBe("2024-11-05");
+    expect(init.result.capabilities.tools).toBeDefined();
+    m.sendRaw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })); // no reply
+    expect((await m.rpc("ping", undefined, 2)).result).toEqual({});
+    const list = await m.rpc("tools/list", undefined, 3);
+    expect(list.id).toBe(3);
+    expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["check_action", "check_done"]);
+    expect(await m.close()).toBe(0);
+  });
+
+  test("tools/call check_action and check_done forward to Guard", async () => {
+    const s = stub({ decision: "hold", reasons: [], missing: ["tests_passed(c_1)"], approvalId: "apr_2", receipt: { id: "rcpt_7" } });
+    const m = new McpProc(s.url);
+    const a = await m.rpc("tools/call", { name: "check_action", arguments: { type: "refund", target: "order_1", args: { amount_cents: 55000 }, actor: "bot" } });
+    expect(a.result.isError).toBe(false);
+    expect(a.result.structuredContent).toMatchObject({ decision: "hold", missing: ["tests_passed(c_1)"], approvalId: "apr_2", receiptId: "rcpt_7" });
+    expect(a.result.content[0].text).toContain("decision: hold");
+    expect(a.result.content[0].text).toContain("rcpt_7");
+    expect(s.seen[0]!.body).toEqual({ kind: "action", type: "refund", target: "order_1", args: { amount_cents: 55000 }, actor: "bot" });
+    expect(s.seen[0]!.auth).toBe(`Bearer ${TOKEN}`);
+    const d = await m.rpc("tools/call", { name: "check_done", arguments: { task: "task_7", commit: "abc123", actor: "bot" } }, 2);
+    expect(d.result.structuredContent.decision).toBe("hold");
+    expect(s.seen[1]!.body).toEqual({ kind: "claim", type: "done", target: "task_7", args: { commit: "abc123" }, actor: "bot" });
+    await m.close();
+  });
+
+  test("errors: unknown method, bad params, unknown tool, parse error, invalid request", async () => {
+    const s = stub();
+    const m = new McpProc(s.url);
+    expect((await m.rpc("no/such")).error.code).toBe(-32601);
+    expect((await m.rpc("tools/call", { name: "check_action", arguments: { type: "refund" } }, 2)).error.code).toBe(-32602);
+    expect((await m.rpc("tools/call", { name: "check_done", arguments: { task: 7, commit: "x" } }, 3)).error.code).toBe(-32602);
+    expect((await m.rpc("tools/call", { name: "nope", arguments: {} }, 4)).error.code).toBe(-32602);
+    expect((await m.rpc("tools/call", { arguments: {} }, 5)).error.code).toBe(-32602);
+    m.sendRaw("{not json");
+    const pe = await m.next();
+    expect(pe.error.code).toBe(-32700);
+    expect(pe.id).toBeNull();
+    m.sendRaw(JSON.stringify({ id: 9, method: "ping" }));
+    expect((await m.next()).error.code).toBe(-32600);
+    expect(s.seen).toHaveLength(0); // nothing reached Guard
+    await m.close();
+  });
+
+  test("Guard down: tool error, never an allow", async () => {
+    const m = new McpProc(deadUrl());
+    const r = await m.rpc("tools/call", { name: "check_done", arguments: { task: "t", commit: "c" } });
+    expect(r.result.isError).toBe(true);
+    expect(r.result.structuredContent.decision).not.toBe("allow");
+    expect(r.result.content[0].text).toContain("Fail closed");
+    await m.close();
+  });
+});
