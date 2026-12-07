@@ -7,9 +7,10 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { DecisionResult } from "./decide.ts";
+import type { DecisionResult, Mode } from "./decide.ts";
 import type { ApprovalState, GuardRequest } from "./derive.ts";
 import type { Receipt } from "./receipt.ts";
+import { sha256Hex } from "./util.ts";
 
 export interface DecisionRow {
   id: number;
@@ -25,6 +26,12 @@ export interface DecisionRow {
   approvalId: string | null;
   receiptId: string | null;
   ms: number;
+  /** The route's mode when decided. */
+  mode: Mode;
+  /** The real decision; `decision` is what the agent was told (allow, in shadow mode). */
+  wouldBe: string;
+  /** The id the link sends to the cloud. */
+  localId: string;
 }
 
 export interface ApprovalRow {
@@ -49,7 +56,15 @@ CREATE TABLE IF NOT EXISTS approvals (
   state TEXT NOT NULL CHECK (state IN ('pending', 'approved', 'denied')),
   created_at TEXT NOT NULL, decided_at TEXT, approver TEXT);
 CREATE INDEX IF NOT EXISTS approvals_state ON approvals (state);
+CREATE INDEX IF NOT EXISTS decisions_at ON decisions (at);
 `;
+
+/** Columns added after v0, for databases made before them. */
+const DECISION_COLUMNS: [string, string][] = [
+  ["mode", "TEXT NOT NULL DEFAULT 'enforce'"],
+  ["would_be", "TEXT"],
+  ["local_id", "TEXT"],
+];
 
 type Raw = Record<string, string | number | null>;
 
@@ -61,15 +76,22 @@ export class Store {
     this.db = new Database(path, { create: true, strict: true });
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.db.exec(SCHEMA);
+    const have = new Set((this.db.query("PRAGMA table_info(decisions)").all() as Raw[]).map((r) => String(r.name)));
+    for (const [name, type] of DECISION_COLUMNS) if (!have.has(name)) this.db.exec(`ALTER TABLE decisions ADD COLUMN ${name} ${type}`);
   }
 
   close(): void {
     this.db.close();
   }
 
-  /** Record a decision, its receipt, and a pending approval when it is held for one. */
+  /**
+   * Record a decision, its receipt, and a pending approval when it is held for one. The row
+   * keeps the real decision's reasons and missing evidence (in shadow mode too).
+   */
   record(req: GuardRequest, d: DecisionResult, now = new Date()): number {
     const at = now.toISOString();
+    const real = d.shadow ?? d;
+    const localId = `dec_${sha256Hex(crypto.getRandomValues(new Uint8Array(16))).slice(0, 20)}`;
     return this.db.transaction(() => {
       if (d.receipt) this.db.query("INSERT OR IGNORE INTO receipts (id, action, body) VALUES (?, ?, ?)").run(d.receipt.id, d.action, JSON.stringify(d.receipt));
       if (d.approvalId) {
@@ -78,15 +100,29 @@ export class Store {
           .run(d.approvalId, d.action, JSON.stringify(req), JSON.stringify(d.reasons), at);
       }
       const r = this.db
-        .query("INSERT INTO decisions (at, action, kind, type, target, actor, decision, reasons, missing, approval_id, receipt_id, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(at, d.action, req.kind, req.type, req.target, req.actor, d.decision, JSON.stringify(d.reasons), JSON.stringify(d.missing), d.approvalId ?? null, d.receipt?.id ?? null, d.ms);
+        .query("INSERT INTO decisions (at, action, kind, type, target, actor, decision, reasons, missing, approval_id, receipt_id, ms, mode, would_be, local_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(at, d.action, req.kind, req.type, req.target, req.actor, d.decision, JSON.stringify(real.reasons), JSON.stringify(real.missing), d.approvalId ?? null, d.receipt?.id ?? null, d.ms, d.mode, d.wouldBe, localId);
       return Number(r.lastInsertRowid);
     })();
   }
 
   decisions(limit = 50): DecisionRow[] {
     const rows = this.db.query("SELECT * FROM decisions ORDER BY id DESC LIMIT ?").all(Math.max(1, Math.min(500, limit))) as Raw[];
-    return rows.map((r) => ({
+    return rows.map((r) => this.decisionRow(r));
+  }
+
+  decision(id: number): DecisionRow | null {
+    const r = this.db.query("SELECT * FROM decisions WHERE id = ?").get(id) as Raw | null;
+    return r ? this.decisionRow(r) : null;
+  }
+
+  /** Decisions at or after `since` (ISO time), oldest first. */
+  decisionsSince(since: string): DecisionRow[] {
+    return (this.db.query("SELECT * FROM decisions WHERE at >= ? ORDER BY id").all(since) as Raw[]).map((r) => this.decisionRow(r));
+  }
+
+  private decisionRow(r: Raw): DecisionRow {
+    return {
       id: Number(r.id),
       at: String(r.at),
       action: String(r.action),
@@ -100,7 +136,10 @@ export class Store {
       approvalId: r.approval_id === null ? null : String(r.approval_id),
       receiptId: r.receipt_id === null ? null : String(r.receipt_id),
       ms: Number(r.ms),
-    }));
+      mode: r.mode === "shadow" ? "shadow" : "enforce",
+      wouldBe: String(r.would_be ?? r.decision),
+      localId: r.local_id === null || r.local_id === undefined ? `dec_row${r.id}` : String(r.local_id),
+    };
   }
 
   receipt(id: string): Receipt | null {

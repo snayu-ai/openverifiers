@@ -38,6 +38,11 @@ export interface Receipt {
   validUntil: string | null;
   /** The kernel trace (JSON lines) the checker accepted. */
   trace: string;
+  /**
+   * "shadow" when the route ran in shadow mode: the agent was told allow and `decision` is the
+   * real decision, never enforced. Absent in enforce mode (and in receipts made before modes).
+   */
+  mode?: "shadow";
   signature: string;
 }
 
@@ -52,11 +57,12 @@ export async function buildReceipt(body: UnsignedReceipt, key: KeyPair, now: Dat
   return { ...unsigned, signature: await sign(key.privateKey, canonical(unsigned)) };
 }
 
-export function statement(r: Pick<Receipt, "guardKeyId" | "bundle" | "decision">): string {
+export function statement(r: Pick<Receipt, "guardKeyId" | "bundle" | "decision" | "mode">): string {
   return (
     `Given these facts, which Guard key ${r.guardKeyId} attested were read from these sources with these hashes, ` +
     `policy ${r.bundle.name} version ${r.bundle.version} gives decision ${r.decision}. ` +
-    `It does not prove the facts were true at the source.`
+    `It does not prove the facts were true at the source.` +
+    (r.mode === "shadow" ? ` The route ran in shadow mode: Guard told the agent allow and did not enforce this decision.` : "")
   );
 }
 
@@ -68,6 +74,7 @@ export interface ReceiptCheck {
 }
 
 const FIELDS = ["action", "approvalId", "bundle", "conflict", "decision", "errors", "facts", "guardKeyId", "id", "issuedAt", "missing", "reasons", "request", "requestHash", "signature", "trace", "v", "validUntil", "verdict"];
+const FIELDS_WITH_MODE = [...FIELDS, "mode"].sort();
 
 /**
  * Verify a receipt: its signature by `publicKey`, that it names this bundle, that its
@@ -76,13 +83,15 @@ const FIELDS = ["action", "approvalId", "bundle", "conflict", "decision", "error
  */
 export async function verifyReceipt(receipt: unknown, bundle: Bundle, publicKey: string): Promise<ReceiptCheck> {
   const problems: string[] = [];
-  if (!isRecord(receipt) || Object.keys(receipt).sort().join() !== FIELDS.join()) {
-    return { ok: false, decision: null, statement: "", problems: [`not a receipt: need exactly ${FIELDS.join(", ")}`] };
+  const keys = isRecord(receipt) ? Object.keys(receipt).sort().join() : "";
+  if (!isRecord(receipt) || (keys !== FIELDS.join() && keys !== FIELDS_WITH_MODE.join())) {
+    return { ok: false, decision: null, statement: "", problems: [`not a receipt: need exactly ${FIELDS.join(", ")} (and mode, in shadow mode)`] };
   }
   const r = receipt as unknown as Receipt;
   const said = isRecord(r.bundle) && typeof r.guardKeyId === "string" ? statement(r) : "";
   const { signature, ...unsigned } = r;
   if (r.v !== 1) problems.push("unknown receipt version");
+  if ("mode" in r && r.mode !== "shadow") problems.push(`unknown receipt mode ${JSON.stringify(r.mode)}`);
   if (keyId(publicKey) !== r.guardKeyId) problems.push(`receipt names Guard key ${String(r.guardKeyId)}, not the key given (${keyId(publicKey)})`);
   let canon = "";
   try {

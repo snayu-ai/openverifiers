@@ -27,7 +27,7 @@ th { font-weight:600; color:var(--soft); font-size:12.5px; }
 a { color:var(--accent); cursor:pointer; text-decoration:underline; }
 .card { background:var(--pane); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:8px 0; }
 .graph { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; }
-.err { color:var(--bad); }
+.err { color:var(--bad); } .small { font-size:12px; font-weight:600; } .mode-shadow { color:var(--wait); font-style:italic; }
 form.inline, div.inline { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 `;
 
@@ -53,14 +53,18 @@ async function loadDecisions() {
     cell(tr, d.kind + " " + d.type);
     cell(tr, d.target, "mono");
     cell(tr, d.actor);
-    cell(tr, d.decision, "d-" + d.decision);
+    if (d.mode === "shadow") {
+      const td = cell(tr, "", "");
+      td.append(el("span", d.decision, "d-" + d.decision), el("div", "shadow: would " + d.wouldBe, "d-" + d.wouldBe + " small"));
+    } else cell(tr, d.decision, "d-" + d.decision);
+    cell(tr, d.mode, d.mode === "shadow" ? "mode-shadow" : "soft");
     cell(tr, [...d.reasons, ...d.missing.map((m) => "missing " + m)].join(", "));
     const td = cell(tr, "");
     if (d.receiptId) { const a = el("a", d.receiptId, "mono"); a.addEventListener("click", () => showReceipt(d.receiptId)); td.append(a); }
     cell(tr, d.ms.toFixed(1) + " ms", "soft");
     body.append(tr);
   }
-  if (!decisions.length) { const tr = el("tr"); const td = el("td", "No decisions yet.", "soft"); td.colSpan = 8; tr.append(td); body.append(tr); }
+  if (!decisions.length) { const tr = el("tr"); const td = el("td", "No decisions yet.", "soft"); td.colSpan = 9; tr.append(td); body.append(tr); }
 }
 
 async function loadApprovals() {
@@ -105,6 +109,7 @@ async function showReceipt(id) {
     const card = el("div", null, "card");
     const h = el("h3"); h.append(el("span", rc.decision, "d-" + rc.decision), el("span", "  " + rc.request.kind + " " + rc.request.type + " on " + rc.request.target));
     card.append(h);
+    if (rc.mode === "shadow") card.append(el("div", "Shadow mode: the agent was told allow; this receipt records the real decision (" + rc.decision + "), which was not enforced.", "mode-shadow"));
     card.append(el("div", "receipt " + rc.id + " · issued " + rc.issuedAt + (rc.validUntil ? " · valid until " + rc.validUntil : ""), "mono soft"));
     card.append(el("div", "policy " + rc.bundle.name + " " + rc.bundle.version + " · " + rc.bundle.policyHash, "mono soft"));
     card.append(el("div", "verdict on allowed(" + rc.action + "): " + rc.verdict.kind));
@@ -164,7 +169,7 @@ export function consolePage(nonce: string): string {
 <div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"></div>
 <div id="approvals"></div>
 <h2>Decisions</h2>
-<table><thead><tr><th>time</th><th>request</th><th>target</th><th>actor</th><th>decision</th><th>reasons / missing</th><th>receipt</th><th>took</th></tr></thead><tbody id="decisions"></tbody></table>
+<table><thead><tr><th>time</th><th>request</th><th>target</th><th>actor</th><th>decision</th><th>mode</th><th>reasons / missing</th><th>receipt</th><th>took</th></tr></thead><tbody id="decisions"></tbody></table>
 <h2>Receipt</h2><div id="receipt"><p class="soft">Pick a receipt above.</p></div>
 </main>
 <script nonce="${nonce}">${SCRIPT}</script>

@@ -142,7 +142,7 @@ export function handler(guard: Guard, tokens: Tokens) {
         if (!isAgent) return error(403, "checking needs the agent token, not the approver token");
         const body = await readJson(req);
         const d = await guard.check(body);
-        const { request: _r, ...out } = d;
+        const { request: _r, wouldBe: _w, ...out } = d;
         return json(out);
       }
       if (path === "/v1/health" && req.method === "GET") {

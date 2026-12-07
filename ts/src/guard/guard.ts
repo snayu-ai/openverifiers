@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { type AnyAdapter, defaultAdapters } from "./adapters.ts";
 import { type Bundle, verifyBundle } from "./bundle.ts";
 import { type GuardConfig, loadConfig } from "./config.ts";
-import { decide, type DecisionResult } from "./decide.ts";
+import { decide, type DecisionResult, type Mode } from "./decide.ts";
 import { type GuardRequest, parseRequest } from "./derive.ts";
 import { fixtureAdapter } from "./fixture.ts";
 import { type KeyPair, loadOrCreateKeys } from "./keys.ts";
@@ -37,6 +37,11 @@ export class Guard {
     return r.ok ? [] : r.problems;
   }
 
+  /** The mode of a request type's route: the config's `routes`, default enforce. */
+  routeMode(type: string): Mode {
+    return this.config.routes[type] ?? "enforce";
+  }
+
   /** Parse (throws BadRequest), decide, record. */
   async check(body: unknown): Promise<DecisionResult & { request: GuardRequest }> {
     const req = parseRequest(body);
@@ -50,6 +55,7 @@ export class Guard {
         baseDir: this.config.dir,
         key: this.key,
         approvals: (a) => this.store.approvalsFor(a),
+        mode: this.routeMode(req.type),
       },
       req,
     );

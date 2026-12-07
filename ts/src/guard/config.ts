@@ -3,12 +3,13 @@
  * Beyond the contract's fields: `approverTokenEnv` (default SNAYU_GUARD_APPROVER_TOKEN: the
  * approver's token, separate from the agent's), `deny` (bundle or policy hashes refused
  * locally) and `fixtureAdapter` (enable the demo `fixture` adapter).
+ * `routes` (CONTRACT section 3): request type -> "shadow" | "enforce" (default enforce).
  */
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { AdapterCall } from "./adapters.ts";
-import { DEFAULT_TIMEOUT_MS } from "./decide.ts";
+import { DEFAULT_TIMEOUT_MS, type Mode, MODES } from "./decide.ts";
 import { unb64, isRecord } from "./util.ts";
 
 export interface GuardConfig {
@@ -25,6 +26,23 @@ export interface GuardConfig {
   adapters: Record<string, AdapterCall[]>;
   deny: string[];
   fixtureAdapter: boolean;
+  /** Request type -> mode; a type not listed is enforced. */
+  routes: Record<string, Mode>;
+}
+
+const TYPE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Validate a `{ type: mode }` map (from the config file or the cloud). Throws on anything else. */
+export function parseRoutes(x: unknown, where: string): Record<string, Mode> {
+  if (x === undefined) return {};
+  if (!isRecord(x)) throw new Error(`${where} must be an object of type -> "shadow" | "enforce"`);
+  const out: Record<string, Mode> = {};
+  for (const [type, mode] of Object.entries(x)) {
+    if (!TYPE.test(type)) throw new Error(`${where}: ${JSON.stringify(type)} is not a request type`);
+    if (!MODES.includes(mode as Mode)) throw new Error(`${where}.${type} must be "shadow" or "enforce"`);
+    out[type] = mode as Mode;
+  }
+  return out;
 }
 
 export function loadConfig(path: string): GuardConfig {
@@ -64,5 +82,6 @@ export function loadConfig(path: string): GuardConfig {
     adapters,
     deny: deny as string[],
     fixtureAdapter: raw.fixtureAdapter === true,
+    routes: parseRoutes(raw.routes, `${path}: routes`),
   };
 }
