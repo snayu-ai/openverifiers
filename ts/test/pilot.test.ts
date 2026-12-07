@@ -12,7 +12,9 @@ import { type Bundle, compilePolicy, makeBundle, TS_DIR } from "../src/guard/bun
 import { decide, type DecideContext } from "../src/guard/decide.ts";
 import { type GuardRequest, parseRequest } from "../src/guard/derive.ts";
 import { Guard } from "../src/guard/guard.ts";
+import { sinceTime } from "../src/guard/cli.ts";
 import { generateKeys, type KeyPair } from "../src/guard/keys.ts";
+import { buildReport, formatReport, percentile, type ReportDecision } from "../src/guard/report.ts";
 import { statement, verifyReceipt } from "../src/guard/receipt.ts";
 import { serve } from "../src/guard/server.ts";
 import { Store } from "../src/guard/store.ts";
@@ -230,4 +232,99 @@ describe("overrides", () => {
   test("the console offers Mark wrong", async () => {
     expect(await (await fetch(`http://127.0.0.1:${server.port}/`)).text()).toContain("Mark wrong");
   });
+});
+
+describe("pilot report", () => {
+  const d = (at: string, extra: Partial<ReportDecision> = {}): ReportDecision => ({ at, action: "a_1", kind: "action", type: "refund", mode: "enforce", decision: "allow", wouldBe: "allow", ms: 1, overridden: false, ...extra });
+
+  test("buildReport counts per route and mode, overrides, holds resolved, latency and approval wait", () => {
+    const r = buildReport({
+      from: "2026-12-01T00:00:00Z",
+      to: "2026-12-08T00:00:00Z",
+      decisions: [
+        d("2026-11-30T23:59:59Z", { ms: 999 }), // before the window
+        d("2026-12-01T00:00:00Z", { ms: 10 }),
+        d("2026-12-01T01:00:00Z", { decision: "block", wouldBe: "block", overridden: true, ms: 20 }),
+        d("2026-12-01T02:00:00Z", { action: "a_2", decision: "hold", wouldBe: "hold", ms: 30 }), // resolved by its approval
+        d("2026-12-01T03:00:00Z", { action: "a_3", decision: "hold", wouldBe: "hold", ms: 40 }), // resolved by a later allow
+        d("2026-12-01T04:00:00Z", { action: "a_3", ms: 50 }),
+        d("2026-12-01T05:00:00Z", { action: "a_4", decision: "hold", wouldBe: "hold", ms: 60 }), // never resolved
+        d("2026-12-02T00:00:00Z", { type: "tool_bash", mode: "shadow", wouldBe: "block", ms: 5 }),
+        d("2026-12-02T00:00:01Z", { action: "s_1", type: "tool_bash", mode: "shadow", wouldBe: "hold", overridden: true, ms: 6 }),
+        d("2026-12-02T00:00:02Z", { type: "tool_bash", mode: "shadow", ms: 7 }),
+        d("2026-12-03T00:00:00Z", { type: "done", kind: "claim", decision: "block", wouldBe: "block", ms: 3000 }),
+        d("2026-12-08T00:00:00Z", { action: "s_1", ms: 999 }), // at the end: outside, though it resolves s_1
+      ],
+      approvals: [
+        { action: "a_2", state: "approved", createdAt: "2026-12-01T02:00:00Z", decidedAt: "2026-12-01T02:05:00Z" },
+        { action: "a_4", state: "pending", createdAt: "2026-12-01T05:00:00Z", decidedAt: null },
+        { action: "a_5", state: "denied", createdAt: "2026-12-01T06:00:00Z", decidedAt: "2026-12-01T06:01:00Z" },
+      ],
+    });
+    expect(r.v).toBe(1);
+    expect(r.from).toBe("2026-12-01T00:00:00.000Z");
+    expect(r.routes.map((x) => `${x.type}/${x.mode}`)).toEqual(["done/enforce", "refund/enforce", "tool_bash/shadow"]);
+    const refund = r.routes.find((x) => x.type === "refund")!;
+    expect(refund).toMatchObject({ decisions: 6, allow: 2, block: 1, hold: 3, wouldBlock: 0, wouldHold: 0, overrides: 1, holds: 3, holdsResolved: 2 });
+    expect(refund.falseBlockRate).toBeCloseTo(1 / 6);
+    const shadow = r.routes.find((x) => x.mode === "shadow")!;
+    expect(shadow).toMatchObject({ decisions: 3, allow: 1, block: 0, hold: 0, wouldBlock: 1, wouldHold: 1, overrides: 1, holds: 1, holdsResolved: 1 });
+    expect(r.totals).toMatchObject({ decisions: 10, overrides: 2, holds: 4, holdsResolved: 3, holdsResolvedRate: 0.75 });
+    expect(r.latencyMs.action).toEqual({ n: 9, p50: 20, p95: 60 });
+    expect(r.latencyMs.claim).toEqual({ n: 1, p50: 3000, p95: 3000 });
+    expect(r.approvalWaitMs).toEqual({ n: 2, p50: 60_000, p95: 300_000 });
+    expect(r.receiptsVerified).toBeNull();
+    const text = formatReport(r);
+    expect(text).toContain("tool_bash");
+    expect(text).toContain("16.7%");
+    expect(text).toContain("counted by Snayu Cloud only");
+  });
+
+  test("percentile is nearest-rank", () => {
+    expect(percentile([], 0.5)).toBeNull();
+    expect(percentile([5], 0.95)).toBe(5);
+    expect(percentile(Array.from({ length: 100 }, (_, i) => i + 1), 0.95)).toBe(95);
+    expect(percentile([3, 1, 2], 0.5)).toBe(2);
+  });
+
+  test("sinceTime reads 7d, 24h, 30m and ISO times", () => {
+    const now = new Date("2026-12-08T00:00:00Z");
+    expect(sinceTime("7d", now)?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(sinceTime("24h", now)?.toISOString()).toBe("2026-12-07T00:00:00.000Z");
+    expect(sinceTime("30m", now)?.toISOString()).toBe("2026-12-07T23:30:00.000Z");
+    expect(sinceTime("2026-12-05T00:00:00Z", now)?.toISOString()).toBe("2026-12-05T00:00:00.000Z");
+    expect(sinceTime("last week", now)).toBeNull();
+  });
+
+  test("ovb guard report reads Guard's store, as text and as JSON", async () => {
+    const guard = await openGuard("report", { routes: { tool_bash: "shadow" } });
+    const ask = (body: object) => guard.check({ kind: "action", actor: "agent", ...body });
+    const blocked = await ask({ type: "refund", target: "order_1042", args: { amount_cents: 55000 } });
+    expect(blocked.decision).toBe("block");
+    await ask({ type: "refund", target: "order_1001", args: { amount_cents: 100 } });
+    const held = await ask({ type: "refund", target: "order_1001", args: { amount_cents: 55000 } });
+    expect(held.decision).toBe("hold");
+    guard.store.decideApproval(held.approvalId!, true, "maria");
+    expect((await ask({ type: "refund", target: "order_1001", args: { amount_cents: 55000 } })).decision).toBe("allow");
+    await ask({ type: "tool_bash", target: "ls", args: {} });
+    const row = guard.store.decisions(10).find((x) => x.wouldBe === "block")!;
+    expect(guard.store.addOverride(row.id, "credit reversed", "maria").changed).toBe(true);
+    const config = guard.config.path;
+    guard.close();
+    const cli = join(TS_DIR, "src", "cli.ts");
+    const j = Bun.spawnSync(["bun", cli, "guard", "report", "--config", config, "--since", "1h", "--json"]);
+    expect(j.exitCode).toBe(0);
+    const r = JSON.parse(j.stdout.toString());
+    const refund = r.routes.find((x: { type: string }) => x.type === "refund");
+    expect(refund).toMatchObject({ mode: "enforce", decisions: 4, allow: 2, block: 1, hold: 1, overrides: 1, holds: 1, holdsResolved: 1 });
+    expect(refund.falseBlockRate).toBe(0.25);
+    expect(r.routes.find((x: { type: string }) => x.type === "tool_bash")).toMatchObject({ mode: "shadow", decisions: 1 });
+    expect(r.latencyMs.action.n).toBe(5);
+    expect(r.approvalWaitMs.n).toBe(1);
+    const t = Bun.spawnSync(["bun", cli, "guard", "report", "--config", config]);
+    expect(t.exitCode).toBe(0);
+    expect(t.stdout.toString()).toContain("Snayu Guard pilot report");
+    expect(t.stdout.toString()).toContain("25.0%");
+    expect(Bun.spawnSync(["bun", cli, "guard", "report", "--config", config, "--since", "soon"]).exitCode).toBe(2);
+  }, 30_000);
 });

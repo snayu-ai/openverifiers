@@ -18,16 +18,18 @@ import { statement, verifyBundle, verifyReceipt } from "../src/verify.ts";
 
 const TS = join(import.meta.dir, "..");
 
-describe("browser build of src/verify.ts", () => {
-  test("bundles for the browser with no Node built-ins, Bun APIs or require", async () => {
-    const r = await Bun.build({ entrypoints: [join(TS, "src", "verify.ts")], target: "browser" });
-    expect(r.logs.filter((l) => l.level === "error")).toEqual([]);
-    expect(r.success).toBe(true);
-    const code = (await Promise.all(r.outputs.map((o) => o.text()))).join("\n");
-    expect(code).toContain("verifyReceipt");
-    const bad = [/\bnode:/, /\bBun\./, /\bBuffer\b/, /\brequire\(/, /\bprocess\./, /from\s*["'](fs|path|os|crypto|child_process)["']/, /import\.meta\.dir/];
-    for (const re of bad) expect({ re: String(re), hit: re.exec(code)?.[0] ?? null }).toEqual({ re: String(re), hit: null });
-  });
+describe("browser builds", () => {
+  for (const [entry, marker] of [["src/verify.ts", "verifyReceipt"], ["src/guard/report.ts", "buildReport"]] as const) {
+    test(`${entry} bundles for the browser with no Node built-ins, Bun APIs or require`, async () => {
+      const r = await Bun.build({ entrypoints: [join(TS, entry)], target: "browser" });
+      expect(r.logs.filter((l) => l.level === "error")).toEqual([]);
+      expect(r.success).toBe(true);
+      const code = (await Promise.all(r.outputs.map((o) => o.text()))).join("\n");
+      expect(code).toContain(marker);
+      const bad = [/\bnode:/, /\bBun\./, /\bBuffer\b/, /\brequire\(/, /\bprocess\./, /from\s*["'](fs|path|os|crypto|child_process)["']/, /import\.meta\.dir/];
+      for (const re of bad) expect({ re: String(re), hit: re.exec(code)?.[0] ?? null }).toEqual({ re: String(re), hit: null });
+    });
+  }
 });
 
 describe("pure helpers", () => {

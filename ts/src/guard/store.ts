@@ -199,6 +199,11 @@ export class Store {
     return rows.map((r) => this.approvalRow(r));
   }
 
+  /** Approvals created at or after `since` (ISO time). */
+  approvalsSince(since: string): ApprovalRow[] {
+    return (this.db.query("SELECT * FROM approvals WHERE created_at >= ? ORDER BY created_at").all(since) as Raw[]).map((r) => this.approvalRow(r));
+  }
+
   /** The decided approvals of an action, as decide() wants them. */
   approvalsFor(action: string): ApprovalState[] {
     const rows = this.db.query("SELECT * FROM approvals WHERE action = ? AND state != 'pending'").all(action) as Raw[];

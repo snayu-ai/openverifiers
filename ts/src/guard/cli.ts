@@ -5,6 +5,7 @@
  *   ovb guard bundle POLICY.ov --name N --version V [--days 7] [--key DIR] [--scenario policy] --out bundle.json
  *   ovb guard serve --config guard.config.json [--port N]
  *   ovb guard check --config guard.config.json request.json
+ *   ovb guard report --config guard.config.json [--since 7d] [--json]
  *   ovb receipt verify receipt.json --bundle bundle.json [--key PUB]
  */
 
@@ -14,24 +15,32 @@ import { loadConfig } from "./config.ts";
 import { Guard } from "./guard.ts";
 import { keygen, loadKeys, PUBLIC_FILE, readPublicKey } from "./keys.ts";
 import { verifyReceipt } from "./receipt.ts";
+import { buildReport, formatReport, type ReportInput } from "./report.ts";
 import { DEFAULT_PORT, serve } from "./server.ts";
+import { Store } from "./store.ts";
 
 export const GUARD_USAGE = `       ovb guard keygen [--dir DIR]
        ovb guard bundle POLICY.ov --name N --version V [--days 7] [--key DIR] [--scenario policy] --out bundle.json
        ovb guard serve --config guard.config.json [--port N]
        ovb guard check --config guard.config.json request.json
+       ovb guard report --config guard.config.json [--since 7d|24h|ISO-TIME] [--json]
        ovb receipt verify receipt.json --bundle bundle.json [--key PUB]`;
 
 const DEFAULT_KEY_DIR = ".snayu/keys";
 
-/** Flags `--name value` and positional arguments; null on a malformed command line. */
-function parse(args: string[], flags: readonly string[]): { opts: Record<string, string>; pos: string[] } | null {
+/** Flags `--name value`, switches `--name` and positional arguments; null on a malformed command line. */
+function parse(args: string[], flags: readonly string[], switches: readonly string[] = []): { opts: Record<string, string>; pos: string[] } | null {
   const opts: Record<string, string> = {};
   const pos: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a.startsWith("--")) {
       const k = a.slice(2);
+      if (switches.includes(k)) {
+        if (k in opts) return null;
+        opts[k] = "true";
+        continue;
+      }
       const v = args[i + 1];
       if (!flags.includes(k) || v === undefined || k in opts) return null;
       opts[k] = v;
@@ -39,6 +48,26 @@ function parse(args: string[], flags: readonly string[]): { opts: Record<string,
     } else pos.push(a);
   }
   return { opts, pos };
+}
+
+/** `7d`, `24h`, `30m` before `now`, or an ISO time. */
+export function sinceTime(s: string, now: Date): Date | null {
+  const m = /^(\d{1,5})([dhm])$/.exec(s);
+  if (m) return new Date(now.getTime() - Number(m[1]) * { d: 86_400_000, h: 3_600_000, m: 60_000 }[m[2] as "d" | "h" | "m"]);
+  const t = Date.parse(s);
+  return /^\d{4}-\d{2}-\d{2}/.test(s) && !Number.isNaN(t) ? new Date(t) : null;
+}
+
+/** The report's input from Guard's own store. */
+export function reportInput(store: Store, from: Date, to: Date): ReportInput {
+  const since = from.toISOString();
+  return {
+    from: since,
+    to: to.toISOString(),
+    decisions: store.decisionsSince(since).map((d) => ({ at: d.at, action: d.action, kind: d.kind, type: d.type, mode: d.mode, decision: d.decision, wouldBe: d.wouldBe, ms: d.ms, overridden: d.override !== null })),
+    approvals: store.approvalsSince(since),
+    receiptsVerified: null,
+  };
 }
 
 function usage(): number {
@@ -124,6 +153,22 @@ export async function guardMain(argv: string[]): Promise<number> {
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);
     return 0;
+  }
+  if (cmd === "report") {
+    const p = parse(rest, ["config", "since"], ["json"]);
+    if (!p || p.pos.length || !p.opts.config) return usage();
+    const now = new Date();
+    const from = sinceTime(p.opts.since ?? "7d", now);
+    if (!from) return usage();
+    const config = loadConfig(p.opts.config);
+    const store = new Store(config.db);
+    try {
+      const report = buildReport(reportInput(store, from, new Date(now.getTime() + 1)));
+      console.log(p.opts.json ? JSON.stringify(report, null, 1) : formatReport(report));
+      return 0;
+    } finally {
+      store.close();
+    }
   }
   if (cmd === "check") {
     const p = parse(rest, ["config"]);
