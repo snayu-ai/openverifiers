@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__all__ = ["GuardClient", "GuardError", "GuardUnreachable", "GuardBlocked", "GuardHeld"]
+__all__ = ["GuardBlocked", "GuardClient", "GuardError", "GuardHeld", "GuardUnreachable"]
 
 
 class GuardError(Exception):
@@ -74,9 +74,9 @@ class GuardClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 text = r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
-            raise GuardUnreachable("Guard answered HTTP %d" % e.code) from e
+            raise GuardUnreachable(f"Guard answered HTTP {e.code}") from e
         except Exception as e:  # URLError, timeout, connection reset, bad URL ...
-            raise GuardUnreachable("Guard unreachable: %s" % e) from e
+            raise GuardUnreachable(f"Guard unreachable: {e}") from e
         try:
             return json.loads(text)
         except ValueError as e:
@@ -117,7 +117,8 @@ class GuardClient:
         return fn(*a, **kw)
 
     def guarded(self, kind, type, target, args=None, actor=None):
-        """Decorator. `target` and `args` may be values or callables taking the function's arguments."""
+        """Decorator. `target` and `args` may be values or callables taking the
+        function's arguments."""
         def deco(fn):
             @functools.wraps(fn)
             def wrapper(*a, **kw):

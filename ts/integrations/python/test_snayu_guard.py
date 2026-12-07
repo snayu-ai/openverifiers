@@ -3,6 +3,7 @@ import socket
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 from snayu_guard import GuardBlocked, GuardClient, GuardHeld, GuardUnreachable
 
@@ -10,8 +11,9 @@ TOKEN = "test-token"
 
 
 class Stub(BaseHTTPRequestHandler):
-    answer = {"decision": "allow", "reasons": [], "missing": [], "receipt": {"id": "rcpt_1"}}
-    seen = []
+    answer: ClassVar[dict] = {
+        "decision": "allow", "reasons": [], "missing": [], "receipt": {"id": "rcpt_1"}}
+    seen: ClassVar[list] = []
     delay = 0.0
 
     def log_message(self, *a):
@@ -51,10 +53,11 @@ class Base(unittest.TestCase):
     def setUp(self):
         Stub.seen = []
         Stub.delay = 0.0
-        Stub.answer = {"decision": "allow", "reasons": [], "missing": [], "receipt": {"id": "rcpt_1"}}
+        Stub.answer = {
+            "decision": "allow", "reasons": [], "missing": [], "receipt": {"id": "rcpt_1"}}
         self.srv = HTTPServer(("127.0.0.1", 0), Stub)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-        self.url = "http://127.0.0.1:%d" % self.srv.server_port
+        self.url = f"http://127.0.0.1:{self.srv.server_port}"
         self.g = GuardClient(self.url, token=TOKEN, timeout=1.0)
 
     def tearDown(self):
@@ -79,7 +82,8 @@ class Tests(Base):
         with self.assertRaises(GuardBlocked) as c:
             self.g.run_guarded(REQ, lambda: ran.append(1))
         self.assertEqual(c.exception.reasons, ["over_approval_limit"])
-        Stub.answer = {"decision": "hold", "reasons": [], "missing": ["tests_passed(c_1)"], "approvalId": "apr_9"}
+        Stub.answer = {"decision": "hold", "reasons": [], "missing": ["tests_passed(c_1)"],
+                       "approvalId": "apr_9"}
         with self.assertRaises(GuardHeld) as c:
             self.g.run_guarded(REQ, lambda: ran.append(1))
         self.assertEqual(c.exception.missing, ["tests_passed(c_1)"])
@@ -111,7 +115,8 @@ class Tests(Base):
         port = s.getsockname()[1]
         s.close()
         with self.assertRaises(GuardUnreachable):
-            GuardClient("http://127.0.0.1:%d" % port, token=TOKEN, timeout=1).run_guarded(REQ, lambda: ran.append(1))
+            client = GuardClient(f"http://127.0.0.1:{port}", token=TOKEN, timeout=1)
+            client.run_guarded(REQ, lambda: ran.append(1))
         # timeout
         Stub.delay = 1.0
         with self.assertRaises(GuardUnreachable):
