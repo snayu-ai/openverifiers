@@ -84,7 +84,7 @@ First adapters and the exact facts they emit (policies depend on these names; `c
 | `sarif` | `finding(c, {str rule}, {str file}, line, level)`, `sarif_clean(c, tool)` |
 | `github` | `ci_passed(c, {str check})`, `ci_failed(c, {str check})`, `ci_pending(c, {str check})`, `ci_all_passed(c)`; read-only `gh api`, fixtures in tests |
 | `http` | `page_ok({str url})`, `page_status({str url}, code)`, `page_contains({str url}, {str marker})` |
-| `stripe` | `paid_cents(order, n)`, `stripe_refunded_cents(order, n)`, `charge_age_days(order, n)`, `dispute_open(order)`, `currency(order, usd)`; read-only; refuses live keys |
+| `stripe` | `paid_cents(order, n)`, `stripe_refunded_cents(order, n)`, `charge_age_days(order, n)`, `dispute_open(order)`, `currency(order, usd)`; read-only; refuses live keys. The key is `apiKey`, or `apiKeyEnv`: the name of an environment variable holding it, so a hosted Guard never writes a key to disk (one or the other, not both; an unset variable is an error) |
 | `ledger` | `ledger_paid_cents(order, n)`, `ledger_refunded_cents(order, n)`, `store_credit_cents(order, n)` (CSV or JSON file) |
 | `json` | whatever its mapping names: a generic adapter for custom systems |
 

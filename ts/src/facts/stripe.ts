@@ -2,8 +2,9 @@
  * stripe adapter: facts about the charge behind an order. Read-only.
  *
  * Source, in order: `fixture` (a JSON file: a charge, a list { data: [...] }, or an array), else
- * a GET to https://api.stripe.com when `apiKey` is given. Only test-mode keys (sk_test_, rk_test_)
- * are accepted; a live key (sk_live_, rk_live_) or any other key is refused with an error, and
+ * a GET to https://api.stripe.com when `apiKey` is given, or `apiKeyEnv`: the name of an environment
+ * variable holding the key, so a hosted Guard never writes a key to disk (give one, not both).
+ * Only test-mode keys (sk_test_, rk_test_) are accepted; a live key (sk_live_, rk_live_) or any other key is refused with an error, and
  * keys never appear in errors or facts. With `chargeId` that charge is read
  * (GET /v1/charges/ID); without it the charge whose metadata.order_id equals `order` is searched
  * (GET /v1/charges/search). More than one matching charge is an error (v0 handles one charge
@@ -24,10 +25,21 @@ export interface StripeInput {
   chargeId?: string;
   fixture?: string;
   apiKey?: string;
+  apiKeyEnv?: string;
   now?: NowInput;
 }
 
 const TEST_KEY = /^(sk|rk)_test_[A-Za-z0-9_]+$/;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** The key from `apiKey` or from the environment variable `apiKeyEnv` names; undefined when neither is given. */
+function apiKey(input: StripeInput): { key?: string; error?: string } {
+  if (input.apiKeyEnv === undefined) return { key: input.apiKey || undefined };
+  if (input.apiKey !== undefined) return { error: "give apiKey or apiKeyEnv, not both" };
+  if (typeof input.apiKeyEnv !== "string" || !ENV_NAME.test(input.apiKeyEnv)) return { error: "apiKeyEnv must be an environment variable name" };
+  const key = process.env[input.apiKeyEnv];
+  return key ? { key } : { error: `environment variable ${input.apiKeyEnv} (apiKeyEnv) is not set` };
+}
 const CLOSED_DISPUTE = new Set(["won", "lost", "warning_closed", "charge_refunded"]);
 
 function int(v: unknown, what: string): number {
@@ -55,27 +67,31 @@ export const stripeAdapter: Adapter<StripeInput> = {
     } catch (e) {
       return fail("stripe", message(e));
     }
+    const k = apiKey(input);
+    if (k.error) return fail("stripe", k.error);
+    const key = k.key;
     let raw: Uint8Array;
     if (input.fixture) {
       const r = await readBytes(input.fixture);
       if ("error" in r) return fail("stripe", r.error);
       raw = r.bytes;
-    } else if (input.apiKey) {
-      if (!TEST_KEY.test(input.apiKey)) {
-        return fail("stripe", /^[rs]k_live_/.test(input.apiKey) ? "refusing a live Stripe key: Guard reads test mode only" : "apiKey must be a Stripe test key (sk_test_ or rk_test_)");
+    } else if (key) {
+      const what = input.apiKeyEnv ? `the key in ${input.apiKeyEnv}` : "apiKey";
+      if (!TEST_KEY.test(key)) {
+        return fail("stripe", /^[rs]k_live_/.test(key) ? "refusing a live Stripe key: Guard reads test mode only" : `${what} must be a Stripe test key (sk_test_ or rk_test_)`);
       }
       const url = input.chargeId
         ? `https://api.stripe.com/v1/charges/${input.chargeId}`
         : `https://api.stripe.com/v1/charges/search?query=${encodeURIComponent(`metadata['order_id']:'${input.order.replace(/['\\]/g, "")}'`)}`;
       try {
-        const res = await fetch(url, { method: "GET", headers: { Authorization: `Bearer ${input.apiKey}` }, signal: signal ?? AbortSignal.timeout(15_000), redirect: "error" });
+        const res = await fetch(url, { method: "GET", headers: { Authorization: `Bearer ${key}` }, signal: signal ?? AbortSignal.timeout(15_000), redirect: "error" });
         raw = new Uint8Array(await res.arrayBuffer());
         if (!res.ok) return { facts: [], errors: [err("stripe", `Stripe answered HTTP ${res.status}`, res.status === 429 || res.status >= 500)] };
       } catch (e) {
-        return { facts: [], errors: [err("stripe", `Stripe request failed: ${message(e).split(input.apiKey).join("***")}`, true)] };
+        return { facts: [], errors: [err("stripe", `Stripe request failed: ${message(e).split(key).join("***")}`, true)] };
       }
     } else {
-      return fail("stripe", "give a fixture file or a test-mode apiKey");
+      return fail("stripe", "give a fixture file, a test-mode apiKey, or apiKeyEnv");
     }
     try {
       let list = charges(JSON.parse(text(raw)));

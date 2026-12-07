@@ -184,6 +184,39 @@ describe("stripe", () => {
     bad(await stripeAdapter.collect({ order: "other", fixture: join(FIX, "stripe-charge.json") }));
     bad(await stripeAdapter.collect({ order: "o", fixture: join(FIX, "nope.json") }));
   });
+  test("apiKeyEnv: the key comes from the environment; live, missing and doubled keys are refused", async () => {
+    const env = "OVB_TEST_STRIPE_KEY";
+    const real = globalThis.fetch;
+    const seen: string[] = [];
+    const charge = await Bun.file(join(FIX, "stripe-charge.json")).text();
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      seen.push(String((init?.headers as Record<string, string>).Authorization));
+      return new Response(charge, { status: 200 });
+    }) as unknown as typeof fetch;
+    try {
+      process.env[env] = "sk_live_secret999";
+      const live = bad(await stripeAdapter.collect({ order: "order_1042", chargeId: "ch_123", apiKeyEnv: env }));
+      expect(live.errors[0]!.message).toContain("live");
+      expect(JSON.stringify(live)).not.toContain("secret999");
+      process.env[env] = "pk_test_abc";
+      expect(bad(await stripeAdapter.collect({ order: "o", apiKeyEnv: env })).errors[0]!.message).toContain(env);
+      delete process.env[env];
+      expect(bad(await stripeAdapter.collect({ order: "o", apiKeyEnv: env })).errors[0]!.message).toContain("not set");
+      bad(await stripeAdapter.collect({ order: "o", apiKeyEnv: "BAD NAME" }));
+      bad(await stripeAdapter.collect({ order: "o", apiKey: "sk_test_abc", apiKeyEnv: env }));
+      expect(seen).toEqual([]);
+      process.env[env] = "sk_test_fromenv1";
+      const fs = ok(await stripeAdapter.collect({ order: "order_1042", chargeId: "ch_123", apiKeyEnv: env, now: NOW }), "stripe");
+      expect(fs.find((f) => f.pred === "paid_cents")?.args[1]).toBe(60000);
+      expect(seen).toEqual(["Bearer sk_test_fromenv1"]);
+      const direct = ok(await stripeAdapter.collect({ order: "order_1042", chargeId: "ch_123", apiKey: "sk_test_direct2", now: NOW }), "stripe");
+      expect(direct.length).toBe(fs.length);
+      expect(seen[1]).toBe("Bearer sk_test_direct2");
+    } finally {
+      globalThis.fetch = real;
+      delete process.env[env];
+    }
+  });
 });
 
 describe("github", () => {
