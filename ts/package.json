@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "module": "src/index.ts",
-  "exports": { ".": "./src/index.ts", "./verify": "./src/verify.ts", "./report": "./src/guard/report.ts" },
+  "exports": { ".": "./src/index.ts", "./verify": "./src/verify.ts", "./report": "./src/guard/report.ts", "./link-protocol": "./src/guard/link-protocol.ts" },
   "bin": { "ovb": "src/cli.ts" },
   "scripts": {
     "test": "bun test",

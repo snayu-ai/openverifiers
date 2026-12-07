@@ -19,7 +19,7 @@ import { statement, verifyBundle, verifyReceipt } from "../src/verify.ts";
 const TS = join(import.meta.dir, "..");
 
 describe("browser builds", () => {
-  for (const [entry, marker] of [["src/verify.ts", "verifyReceipt"], ["src/guard/report.ts", "buildReport"]] as const) {
+  for (const [entry, marker] of [["src/verify.ts", "verifyReceipt"], ["src/guard/report.ts", "buildReport"], ["src/guard/link-protocol.ts", "approvalChallenge"]] as const) {
     test(`${entry} bundles for the browser with no Node built-ins, Bun APIs or require`, async () => {
       const r = await Bun.build({ entrypoints: [join(TS, entry)], target: "browser" });
       expect(r.logs.filter((l) => l.level === "error")).toEqual([]);

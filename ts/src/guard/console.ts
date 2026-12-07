@@ -160,12 +160,25 @@ async function showReceipt(id) {
   } catch (e) { host.replaceChildren(el("p", e.message, "err")); }
 }
 
+async function loadLink() {
+  const l = await (await api("/v1/link")).json();
+  const host = $("link");
+  if (!l.enabled) { host.textContent = "Not linked to Snayu Cloud (no link in the config)."; host.className = "soft"; return; }
+  const bits = [(l.connected ? "Linked to " : "NOT connected to ") + l.url + (l.projectId ? " (project " + l.projectId + ")" : ""), l.outbox + " decision(s) queued"];
+  if (!l.connected && l.lastError) bits.push("last error: " + l.lastError + (l.nextAttemptAt ? "; next try " + l.nextAttemptAt : ""));
+  if (l.approvalKeyMismatch) bits.push("the cloud's approval key differs from the pinned one: its approvals are refused");
+  bits.push("route modes from the cloud: " + (l.remoteModes ? "on" : "off") + "; bundles from the cloud: " + (l.remoteBundles ? "on" : "off"));
+  host.textContent = bits.join(" · ");
+  host.className = l.connected && !l.approvalKeyMismatch ? "soft" : "err";
+  for (const r of l.refused.slice(-5)) host.append(el("div", "refused " + r.what + " " + r.id + ": " + r.reason, "err"));
+}
+
 async function refresh() {
   if (!token()) { status("Enter the Guard token to load decisions.", false); return; }
   try {
     const h = await (await api("/v1/health")).json();
     $("bundle").textContent = "policy " + (h.bundle.name || "?") + " " + (h.bundle.version || "") + (h.ok ? " · valid until " + h.bundle.expiresAt : " · INVALID: " + h.bundle.problems.join("; ")) + " · Guard key " + h.guardKeyId;
-    await Promise.all([loadDecisions(), loadApprovals()]);
+    await Promise.all([loadDecisions(), loadApprovals(), loadLink()]);
     status("Updated " + new Date().toLocaleTimeString(), false);
   } catch (e) { status(e.message, true); }
 }
@@ -185,6 +198,7 @@ export function consolePage(nonce: string): string {
 <header><h1>Snayu Guard</h1><span class="soft" id="bundle"></span></header>
 <form id="tokenForm" class="inline"><input id="token" type="password" autocomplete="off" placeholder="Guard token (to read)" aria-label="Guard token"><button type="submit">Use token</button><button type="button" id="refresh">Refresh</button><span id="status" class="soft"></span></form>
 <p class="soft">Each decision comes from the policy run by the Bun kernel; its trace is re-checked by the independent checker before any answer is read. Policies are lowered by the Python front end, which is untrusted; Guard policies use comparisons and arithmetic on known values only. A receipt proves what the policy says about the facts Guard read, not that the facts were true at the source.</p>
+<div id="link" class="soft"></div>
 <h2>Waiting for approval</h2>
 <p class="soft">Approving or denying needs the approver token, a credential separate from the agent's. It is kept in this page only, never stored. The name you type is recorded as a label, not checked as an identity.</p>
 <div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"><input id="approverName" autocomplete="off" placeholder="your name (for overrides)" aria-label="Your name"></div>

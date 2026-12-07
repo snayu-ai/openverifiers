@@ -4,6 +4,7 @@
  * approver's token, separate from the agent's), `deny` (bundle or policy hashes refused
  * locally) and `fixtureAdapter` (enable the demo `fixture` adapter).
  * `routes` (CONTRACT section 3): request type -> "shadow" | "enforce" (default enforce).
+ * `link` (CONTRACT section 2, docs/LINK.md): the outbound link to Snayu Cloud.
  */
 
 import { readFileSync } from "node:fs";
@@ -28,6 +29,64 @@ export interface GuardConfig {
   fixtureAdapter: boolean;
   /** Request type -> mode; a type not listed is enforced. */
   routes: Record<string, Mode>;
+  link: LinkConfig | null;
+}
+
+export interface LinkConfig {
+  /** The cloud's base URL: https, or http to a loopback host (tests, local dev). */
+  url: string;
+  /** The variable holding the link token (default SNAYU_LINK_TOKEN). */
+  tokenEnv: string;
+  /** The cloud's Ed25519 approval public key (base64 raw), pinned here, never learned from the network. */
+  cloudApprovalKey: string;
+  /** Use route modes set in the cloud (default false: the config's routes win). */
+  remoteModes: boolean;
+  /** Use the project's active bundle from the cloud, if signed by a trusted key (default false). */
+  remoteBundles: boolean;
+  /** Route types whose approvals need a passkey assertion verified against approverKeysFile. */
+  requirePasskey: string[];
+  /** Customer-owned file of approver passkeys (absolute path), or null. */
+  approverKeysFile: string | null;
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+function parseLink(x: unknown, where: string, dir: string): LinkConfig | null {
+  if (x === undefined || x === null) return null;
+  if (!isRecord(x)) throw new Error(`${where} must be an object`);
+  const extra = Object.keys(x).filter((k) => !["url", "tokenEnv", "cloudApprovalKey", "remoteModes", "remoteBundles", "requirePasskey", "approverKeysFile"].includes(k));
+  if (extra.length) throw new Error(`${where}: unknown fields ${extra.join(", ")}`);
+  let url: URL;
+  try {
+    url = new URL(String(x.url));
+  } catch {
+    throw new Error(`${where}.url must be a URL`);
+  }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && LOOPBACK.has(url.hostname))) throw new Error(`${where}.url must be https (http only to 127.0.0.1 or localhost)`);
+  const tokenEnv = x.tokenEnv ?? "SNAYU_LINK_TOKEN";
+  if (typeof tokenEnv !== "string" || !tokenEnv) throw new Error(`${where}.tokenEnv must be a variable name`);
+  let keyOk = false;
+  try {
+    keyOk = typeof x.cloudApprovalKey === "string" && unb64(x.cloudApprovalKey).length === 32;
+  } catch {
+    keyOk = false;
+  }
+  if (!keyOk) throw new Error(`${where}.cloudApprovalKey must be the cloud's base64 raw Ed25519 public key (copy it from the console)`);
+  for (const k of ["remoteModes", "remoteBundles"] as const) if (x[k] !== undefined && typeof x[k] !== "boolean") throw new Error(`${where}.${k} must be true or false`);
+  const req = x.requirePasskey ?? [];
+  if (!Array.isArray(req) || !req.every((t) => typeof t === "string" && TYPE.test(t))) throw new Error(`${where}.requirePasskey must be a list of request types`);
+  const file = x.approverKeysFile ?? null;
+  if (file !== null && (typeof file !== "string" || !file)) throw new Error(`${where}.approverKeysFile must be a path`);
+  if (req.length && file === null) throw new Error(`${where}: requirePasskey needs approverKeysFile (the approvers' passkeys, exported from the console)`);
+  return {
+    url: url.toString().replace(/\/+$/, ""),
+    tokenEnv,
+    cloudApprovalKey: x.cloudApprovalKey as string,
+    remoteModes: x.remoteModes === true,
+    remoteBundles: x.remoteBundles === true,
+    requirePasskey: req as string[],
+    approverKeysFile: file === null ? null : resolve(dir, file),
+  };
 }
 
 const TYPE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -83,5 +142,6 @@ export function loadConfig(path: string): GuardConfig {
     deny: deny as string[],
     fixtureAdapter: raw.fixtureAdapter === true,
     routes: parseRoutes(raw.routes, `${path}: routes`),
+    link: parseLink(raw.link, `${path}: link`, dir),
   };
 }

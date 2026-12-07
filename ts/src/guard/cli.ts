@@ -3,7 +3,7 @@
  *
  *   ovb guard keygen [--dir DIR]
  *   ovb guard bundle POLICY.ov --name N --version V [--days 7] [--key DIR] [--scenario policy] --out bundle.json
- *   ovb guard serve --config guard.config.json [--port N]
+ *   ovb guard serve --config guard.config.json [--port N] [--host 127.0.0.1]
  *   ovb guard check --config guard.config.json request.json
  *   ovb guard report --config guard.config.json [--since 7d] [--json]
  *   ovb receipt verify receipt.json --bundle bundle.json [--key PUB]
@@ -14,6 +14,7 @@ import { compilePolicy, DEFAULT_DAYS, makeBundle, POLICY_SCENARIO } from "./bund
 import { loadConfig } from "./config.ts";
 import { Guard } from "./guard.ts";
 import { keygen, loadKeys, PUBLIC_FILE, readPublicKey } from "./keys.ts";
+import { Link } from "./link.ts";
 import { verifyReceipt } from "./receipt.ts";
 import { buildReport, formatReport, type ReportInput } from "./report.ts";
 import { DEFAULT_PORT, serve } from "./server.ts";
@@ -21,7 +22,7 @@ import { Store } from "./store.ts";
 
 export const GUARD_USAGE = `       ovb guard keygen [--dir DIR]
        ovb guard bundle POLICY.ov --name N --version V [--days 7] [--key DIR] [--scenario policy] --out bundle.json
-       ovb guard serve --config guard.config.json [--port N]
+       ovb guard serve --config guard.config.json [--port N] [--host 127.0.0.1]
        ovb guard check --config guard.config.json request.json
        ovb guard report --config guard.config.json [--since 7d|24h|ISO-TIME] [--json]
        ovb receipt verify receipt.json --bundle bundle.json [--key PUB]`;
@@ -119,8 +120,13 @@ export async function guardMain(argv: string[]): Promise<number> {
     return 0;
   }
   if (cmd === "serve") {
-    const p = parse(rest, ["config", "port"]);
+    const p = parse(rest, ["config", "port", "host"]);
     if (!p || p.pos.length || !p.opts.config) return usage();
+    const host = p.opts.host ?? "127.0.0.1";
+    if (!["127.0.0.1", "0.0.0.0", "::1", "::"].includes(host)) {
+      console.error("--host must be 127.0.0.1 (default), ::1, or 0.0.0.0 / :: inside a container (publish the port on the host's loopback only)");
+      return 2;
+    }
     const port = p.opts.port === undefined ? DEFAULT_PORT : Number(p.opts.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) return usage();
     const config = loadConfig(p.opts.config);
@@ -138,20 +144,33 @@ export async function guardMain(argv: string[]): Promise<number> {
       console.error(`refusing to start: ${config.tokenEnv} and ${config.approverTokenEnv} hold the same value; an agent could approve its own requests`);
       return 2;
     }
+    const linkToken = config.link ? process.env[config.link.tokenEnv] : undefined;
+    if (config.link && !linkToken) {
+      console.error(`refusing to start: the config links to ${config.link.url}; set ${config.link.tokenEnv} to the link token from the console`);
+      return 2;
+    }
+    if (linkToken && (linkToken === agent || linkToken === approver)) {
+      console.error(`refusing to start: ${config.link!.tokenEnv} must differ from the agent and approver tokens`);
+      return 2;
+    }
     const guard = await Guard.open(p.opts.config);
-    const server = serve(guard, { agent, approver }, port);
+    const server = serve(guard, { agent, approver }, port, host);
     console.log(`listening http://127.0.0.1:${server.port}`);
+    const link = config.link && linkToken ? new Link(guard, linkToken) : null;
+    link?.start();
+    if (link) console.error(`guard: linked to ${config.link!.url} (outbound only; decisions queue locally while it is unreachable)`);
     const problems = await guard.bundleProblems();
     const m = guard.bundle.manifest;
     console.error(`guard: policy ${m?.name} ${m?.version}, Guard key ${guard.key.keyId}, adapters: ${[...guard.registry.keys()].join(", ") || "none registered"}`);
     for (const x of problems) console.error(`guard: WARNING bundle invalid, every check will hold: ${x}`);
-    const stop = () => {
+    const stop = async () => {
+      await link?.stop();
       server.stop(true);
       guard.close();
       process.exit(0);
     };
-    process.on("SIGINT", stop);
-    process.on("SIGTERM", stop);
+    process.on("SIGINT", () => void stop());
+    process.on("SIGTERM", () => void stop());
     return 0;
   }
   if (cmd === "report") {

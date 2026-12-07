@@ -141,6 +141,8 @@ export interface ApprovalState {
   approver: string;
   state: "approved" | "denied";
   decidedAt: string;
+  /** For an approval from Snayu Cloud: the signed approval Guard accepted (its hash goes into the fact's source). */
+  signed?: unknown;
 }
 
 /** Stored approvals as facts: `approved(A, P)` or `approval_denied(A, P)`, source `guard.approval`. */

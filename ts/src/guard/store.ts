@@ -9,6 +9,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DecisionResult, Mode } from "./decide.ts";
 import type { ApprovalState, GuardRequest } from "./derive.ts";
+import type { LinkDecision, LinkItem, SignedApproval } from "./link-protocol.ts";
 import type { Receipt } from "./receipt.ts";
 import { sha256Hex } from "./util.ts";
 
@@ -51,6 +52,8 @@ export interface ApprovalRow {
   createdAt: string;
   decidedAt: string | null;
   approver: string | null;
+  /** "cloud" for an approval accepted from Snayu Cloud (signed), else "local". */
+  via: "local" | "cloud";
 }
 
 const SCHEMA = `
@@ -65,6 +68,8 @@ CREATE TABLE IF NOT EXISTS approvals (
   created_at TEXT NOT NULL, decided_at TEXT, approver TEXT);
 CREATE INDEX IF NOT EXISTS approvals_state ON approvals (state);
 CREATE INDEX IF NOT EXISTS decisions_at ON decisions (at);
+CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, local_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS link_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS overrides (
   id INTEGER PRIMARY KEY AUTOINCREMENT, decision_id INTEGER NOT NULL UNIQUE REFERENCES decisions (id),
   reason TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL);
@@ -91,6 +96,45 @@ export class Store {
     this.db.exec(SCHEMA);
     const have = new Set((this.db.query("PRAGMA table_info(decisions)").all() as Raw[]).map((r) => String(r.name)));
     for (const [name, type] of DECISION_COLUMNS) if (!have.has(name)) this.db.exec(`ALTER TABLE decisions ADD COLUMN ${name} ${type}`);
+    const apr = new Set((this.db.query("PRAGMA table_info(approvals)").all() as Raw[]).map((r) => String(r.name)));
+    if (!apr.has("signed")) this.db.exec("ALTER TABLE approvals ADD COLUMN signed TEXT");
+  }
+
+  /** When true, record() also queues each decision for the link to Snayu Cloud. */
+  outbox = false;
+
+  /** Queued link items, oldest first, after `afterId`, up to `limit` items and about `maxBytes`. */
+  outboxBatch(afterId: number, limit = 100, maxBytes = 4_000_000): { id: number; localId: string; body: string }[] {
+    const rows = this.db.query("SELECT id, local_id, body FROM outbox WHERE id > ? ORDER BY id LIMIT ?").all(afterId, limit) as Raw[];
+    const out: { id: number; localId: string; body: string }[] = [];
+    let bytes = 0;
+    for (const r of rows) {
+      const body = String(r.body);
+      if (out.length && bytes + body.length > maxBytes) break;
+      bytes += body.length;
+      out.push({ id: Number(r.id), localId: String(r.local_id), body });
+    }
+    return out;
+  }
+
+  outboxDelete(localIds: readonly string[]): void {
+    const q = this.db.query("DELETE FROM outbox WHERE local_id = ?");
+    this.db.transaction(() => {
+      for (const id of localIds) q.run(id);
+    })();
+  }
+
+  outboxCount(): number {
+    return Number((this.db.query("SELECT COUNT(*) AS n FROM outbox").get() as Raw).n);
+  }
+
+  getState<T>(key: string): T | null {
+    const r = this.db.query("SELECT value FROM link_state WHERE key = ?").get(key) as Raw | null;
+    return r ? (JSON.parse(String(r.value)) as T) : null;
+  }
+
+  setState(key: string, value: unknown): void {
+    this.db.query("INSERT INTO link_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(key, JSON.stringify(value));
   }
 
   close(): void {
@@ -111,6 +155,17 @@ export class Store {
         this.db
           .query("INSERT OR IGNORE INTO approvals (id, action, request, reasons, state, created_at) VALUES (?, ?, ?, ?, 'pending', ?)")
           .run(d.approvalId, d.action, JSON.stringify(req), JSON.stringify(d.reasons), at);
+      }
+      if (this.outbox) {
+        const decision: LinkDecision = {
+          localId, at, action: d.action, kind: req.kind, type: req.type, target: req.target, actor: req.actor, decision: d.decision, mode: d.mode,
+          wouldBe: d.wouldBe, reasons: real.reasons, missing: real.missing, approvalId: d.approvalId ?? null, receiptId: d.receipt?.id ?? null, ms: d.ms,
+        };
+        const item: LinkItem = { decision };
+        if (d.receipt) item.receipt = d.receipt;
+        const apr = d.approvalId ? this.approval(d.approvalId) : null;
+        if (apr && apr.state === "pending") item.approval = { id: apr.id, action: apr.action, request: apr.request, reasons: apr.reasons, createdAt: apr.createdAt };
+        this.db.query("INSERT INTO outbox (local_id, body, created_at) VALUES (?, ?, ?)").run(localId, JSON.stringify(item), at);
       }
       const r = this.db
         .query("INSERT INTO decisions (at, action, kind, type, target, actor, decision, reasons, missing, approval_id, receipt_id, ms, mode, would_be, local_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -186,6 +241,7 @@ export class Store {
       createdAt: String(r.created_at),
       decidedAt: r.decided_at === null ? null : String(r.decided_at),
       approver: r.approver === null ? null : String(r.approver),
+      via: r.signed === null || r.signed === undefined ? "local" : "cloud",
     };
   }
 
@@ -207,17 +263,23 @@ export class Store {
   /** The decided approvals of an action, as decide() wants them. */
   approvalsFor(action: string): ApprovalState[] {
     const rows = this.db.query("SELECT * FROM approvals WHERE action = ? AND state != 'pending'").all(action) as Raw[];
-    return rows.map((r) => ({ id: String(r.id), approver: String(r.approver), state: String(r.state) as "approved" | "denied", decidedAt: String(r.decided_at) }));
+    return rows.map((r) => ({
+      id: String(r.id),
+      approver: String(r.approver),
+      state: String(r.state) as "approved" | "denied",
+      decidedAt: String(r.decided_at),
+      ...(r.signed === null || r.signed === undefined ? {} : { signed: JSON.parse(String(r.signed)) }),
+    }));
   }
 
   /**
    * Approve or deny a pending approval. Returns the row and whether this call decided it;
    * a second call (concurrent or later) changes nothing.
    */
-  decideApproval(id: string, approve: boolean, approver: string, now = new Date()): { row: ApprovalRow | null; changed: boolean } {
+  decideApproval(id: string, approve: boolean, approver: string, now = new Date(), signed?: SignedApproval): { row: ApprovalRow | null; changed: boolean } {
     const r = this.db
-      .query("UPDATE approvals SET state = ?, approver = ?, decided_at = ? WHERE id = ? AND state = 'pending'")
-      .run(approve ? "approved" : "denied", approver, now.toISOString(), id);
+      .query("UPDATE approvals SET state = ?, approver = ?, decided_at = ?, signed = ? WHERE id = ? AND state = 'pending'")
+      .run(approve ? "approved" : "denied", approver, now.toISOString(), signed ? JSON.stringify(signed) : null, id);
     return { row: this.approval(id), changed: r.changes === 1 };
   }
 }

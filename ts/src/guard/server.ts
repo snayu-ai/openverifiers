@@ -10,6 +10,7 @@
  *   GET  /v1/decisions?limit=50
  *   POST /v1/decisions/:id/override  { "reason": "...", "by": "maria" }  (approver token only)
  *   GET  /v1/health
+ *   GET  /v1/link                  the link to Snayu Cloud: status, outbox size, refusals
  *   GET  /                         the console (no data; it calls /v1 with the token you enter)
  *
  * Two credentials (finding R1: one token would let a prompt-injected agent approve its own held
@@ -154,6 +155,9 @@ export function handler(guard: Guard, tokens: Tokens) {
         const m = guard.bundle.manifest;
         return json({ ok: problems.length === 0, bundle: { name: m?.name, version: m?.version, policyHash: m?.policyHash, expiresAt: m?.expiresAt, problems }, guardKeyId: guard.key.keyId, guardPublicKey: guard.key.publicKey });
       }
+      if (path === "/v1/link" && req.method === "GET") {
+        return json(guard.linkStatus ? guard.linkStatus() : { enabled: false });
+      }
       if (path === "/v1/decisions" && req.method === "GET") {
         const limit = Number(url.searchParams.get("limit") ?? "50");
         return json({ decisions: guard.store.decisions(Number.isInteger(limit) ? limit : 50) });
@@ -209,10 +213,15 @@ export function handler(guard: Guard, tokens: Tokens) {
   };
 }
 
-export function serve(guard: Guard, tokens: Tokens, port = DEFAULT_PORT): Server<undefined> {
+/**
+ * Serve on 127.0.0.1 (default). `hostname` "0.0.0.0" is for a container whose port is published
+ * on the host's loopback only (docker run -p 127.0.0.1:7341:7341); the Host check above still
+ * refuses any name but 127.0.0.1, localhost and [::1].
+ */
+export function serve(guard: Guard, tokens: Tokens, port = DEFAULT_PORT, hostname = "127.0.0.1"): Server<undefined> {
   const fetch = handler(guard, tokens);
   return Bun.serve({
-    hostname: "127.0.0.1",
+    hostname,
     port,
     maxRequestBodySize: MAX_BODY + 1024,
     fetch,
