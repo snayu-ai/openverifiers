@@ -7,9 +7,9 @@
 import { programFromJson, programText } from "../canon.ts";
 import { checkJson, TraceRejected } from "../checker.ts";
 import type { AdapterError, FactRecord } from "../facts/types.ts";
-import { type Bundle, policyHash } from "./bundle.ts";
+import { type Bundle, policyHash } from "./manifest.ts";
 import { actionId, buildProgram, canonicalRequest, type Decision, derive, type GuardRequest, parseRequest, requestHash } from "./derive.ts";
-import { type KeyPair, keyId, sign, verify } from "./keys.ts";
+import { type KeyPair, keyId, sign, verify } from "./sign.ts";
 import { canonical, isRecord, sha256Hex } from "./util.ts";
 
 export const RECEIPT_TTL_MS = 60_000;

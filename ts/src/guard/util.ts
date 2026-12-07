@@ -5,22 +5,40 @@
 
 import { pyDumps } from "../pyjson.ts";
 
+export { sha256, sha256Hex } from "../sha256.ts";
+
 /** Canonical JSON: sorted keys, no spaces, integers only (Python `json.dumps(sort_keys=True, separators=(",", ":"))`). */
 export function canonical(v: unknown): string {
   return pyDumps(v, true);
 }
 
-export function sha256Hex(data: string | Uint8Array): string {
-  return new Bun.CryptoHasher("sha256").update(data).digest("hex");
-}
-
 export function b64(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64");
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 export function unb64(s: string): Uint8Array {
   if (typeof s !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error("not base64");
-  return new Uint8Array(Buffer.from(s, "base64"));
+  let bin: string;
+  try {
+    bin = atob(s);
+  } catch {
+    throw new Error("not base64");
+  }
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Base64url without padding (WebAuthn, link tokens). */
+export function b64url(bytes: Uint8Array): string {
+  return b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function unb64url(s: string): Uint8Array {
+  if (typeof s !== "string" || !/^[A-Za-z0-9_-]*$/.test(s)) throw new Error("not base64url");
+  return unb64(s.replace(/-/g, "+").replace(/_/g, "/"));
 }
 
 /** A request the caller got wrong (HTTP 400). */

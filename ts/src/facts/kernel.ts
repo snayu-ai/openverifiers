@@ -4,6 +4,7 @@
  */
 
 import { Frac } from "../fraction.ts";
+import { sha256Hex } from "../sha256.ts";
 import { Atom, type Fact } from "../program.ts";
 import { Num, Str, Sym, type Term } from "../terms.ts";
 import type { FactArg, FactRecord } from "./types.ts";
@@ -39,7 +40,7 @@ export function recordAtom(r: FactRecord): Atom {
 
 /** A stable id: the adapter and a hash of the atom and its source hash. */
 export function factId(r: FactRecord): string {
-  const h = new Bun.CryptoHasher("sha256").update(`${recordAtom(r).ident}\u0000${r.source.contentHash}`).digest("hex");
+  const h = sha256Hex(`${recordAtom(r).ident}\u0000${r.source.contentHash}`);
   return `f:${r.source.adapter}:${h.slice(0, 16)}`;
 }
 
@@ -54,5 +55,5 @@ export function claimed(r: FactRecord): FactRecord {
 }
 
 export function sha256(bytes: string | Uint8Array): string {
-  return `sha256:${new Bun.CryptoHasher("sha256").update(bytes).digest("hex")}`;
+  return `sha256:${sha256Hex(bytes)}`;
 }
