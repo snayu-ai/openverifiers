@@ -61,8 +61,10 @@ export interface LinkStatus {
   approvalKeyMismatch: boolean;
   remoteModes: boolean;
   remoteBundles: boolean;
-  /** Recent approvals and bundles from the cloud that Guard refused (newest last, at most 20). */
+  /** Recent approvals and bundles Guard refused, and decisions the cloud rejected (newest last, at most 20). */
   refused: RefusedItem[];
+  /** Decisions the cloud rejected since this Guard started linking (dropped from the outbox, never retried). */
+  rejected: number;
 }
 
 class LinkError extends Error {}
@@ -111,6 +113,7 @@ export class Link {
       enabled: true, url: this.cfg.url, connected: false, guardId: null, projectId: null, lastOkAt: null, lastError: null, lastErrorAt: null,
       failures: 0, nextAttemptAt: null, outbox: guard.store.outboxCount(), approvalKeyMismatch: false,
       remoteModes: this.cfg.remoteModes, remoteBundles: this.cfg.remoteBundles, refused: [],
+      rejected: guard.store.getState<number>(STATE.rejected) ?? 0,
     };
     guard.linkStatus = () => ({ ...this.status, outbox: guard.store.outboxCount() });
   }
@@ -224,10 +227,10 @@ export class Link {
     }
   }
 
-  private refuse(what: string, id: string, reason: string): void {
+  private refuse(what: string, id: string, reason: string, verb = "refused"): void {
     this.status.refused.push({ what, id, reason, at: new Date().toISOString() });
     if (this.status.refused.length > 20) this.status.refused.shift();
-    this.log(`refused ${what} ${id}: ${reason}`);
+    this.log(`${verb} ${what} ${id}: ${reason}`);
   }
 
   async hello(): Promise<HelloAnswer> {
@@ -256,7 +259,10 @@ export class Link {
     return a;
   }
 
-  /** Send queued decisions in batches; delete what the cloud accepted. */
+  /**
+   * Send queued decisions in batches. Delete what the cloud accepted, and what it rejected
+   * (logged and counted, never sent again: CONTRACT 7.8); the rest is sent again next round.
+   */
   async flush(): Promise<number> {
     let after = 0;
     let sent = 0;
@@ -268,7 +274,13 @@ export class Link {
       const { data } = await this.call("POST", "/decisions", { items });
       const accepted = isRecord(data) && Array.isArray(data.accepted) ? data.accepted.filter((x): x is string => typeof x === "string") : [];
       const mine = new Set(batch.map((b) => b.localId));
-      this.guard.store.outboxDelete(accepted.filter((id) => mine.has(id)));
+      const rejected = isRecord(data) && Array.isArray(data.rejected) ? data.rejected.filter((x): x is { localId: string; error: unknown } => isRecord(x) && typeof x.localId === "string" && mine.has(x.localId)) : [];
+      this.guard.store.outboxDelete([...accepted.filter((id) => mine.has(id)), ...rejected.map((r) => r.localId)]);
+      if (rejected.length) {
+        for (const r of rejected) this.refuse("decision", r.localId, `rejected by the cloud: ${String(r.error).slice(0, 300)}`, "the cloud rejected");
+        this.status.rejected += rejected.length;
+        this.guard.store.setState(STATE.rejected, this.status.rejected);
+      }
       sent += accepted.length;
     }
   }

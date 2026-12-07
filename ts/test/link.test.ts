@@ -34,6 +34,16 @@ const ADAPTERS = {
   ],
 };
 
+/** The cloud's ingest rules (CONTRACT 7.8): why an item is rejected, or null. */
+function ingestError(it: LinkItem): string | null {
+  const d = it.decision;
+  if (d.mode === "enforce" && d.wouldBe !== d.decision) return "enforce: wouldBe differs from decision";
+  if (d.mode === "shadow" && d.decision !== "allow") return "shadow: decision must be allow";
+  if ((it.receipt?.id ?? null) !== d.receiptId) return "receipt id does not match the decision";
+  if (it.approval && it.approval.id !== d.approvalId) return "approval id does not match the decision";
+  return null;
+}
+
 /** An in-process Snayu Cloud: records what Guard sends, serves what a test puts in it. */
 class FakeCloud {
   server: Server<undefined>;
@@ -45,6 +55,8 @@ class FakeCloud {
   bundle: unknown = null;
   revocations: string[] = [];
   gets: string[] = [];
+  /** Every localId sent to /decisions, repeats included. */
+  received: string[] = [];
   down = false;
   hang = false;
   approvalKey = "";
@@ -72,8 +84,19 @@ class FakeCloud {
     if (path === "/link/v1/decisions") {
       const body = (await req.json()) as { items: LinkItem[] };
       const seen = new Set(this.items.map((i) => i.decision.localId));
-      for (const it of body.items) if (!seen.has(it.decision.localId)) this.items.push(it);
-      return json({ accepted: body.items.map((i) => i.decision.localId) });
+      const accepted: string[] = [];
+      const rejected: { localId: string; error: string }[] = [];
+      for (const it of body.items) {
+        this.received.push(it.decision.localId);
+        const error = ingestError(it);
+        if (error) {
+          rejected.push({ localId: it.decision.localId, error });
+          continue;
+        }
+        if (!seen.has(it.decision.localId)) this.items.push(it);
+        accepted.push(it.decision.localId);
+      }
+      return json({ accepted, rejected });
     }
     if (path === "/link/v1/health") {
       this.health.push(await req.json());
@@ -201,6 +224,34 @@ describe("link", () => {
     await link.sync();
     expect(cloud.items).toHaveLength(2);
     expect(link.status).toMatchObject({ connected: true, guardId: "g_1", projectId: "p_1", failures: 0, approvalKeyMismatch: false });
+  });
+
+  test("items the cloud rejects are dropped from the outbox, counted and never sent again", async () => {
+    guard = await openLinked(cloud, {}, { routes: { tool_bash: "shadow" } });
+    link = new Link(guard, LINK_TOKEN, quiet);
+    await guard.check(refund("order_1001", 100));
+    await guard.check(refund("order_1042", 55000));
+    await guard.check({ kind: "action", type: "tool_bash", target: "ls", args: {} });
+    // corrupt one queued item so it breaks the ingest rules
+    const row = guard.store.db.query("SELECT id, body FROM outbox ORDER BY id LIMIT 1 OFFSET 1").get() as { id: number; body: string };
+    const item = JSON.parse(row.body);
+    item.decision.decision = "allow";
+    guard.store.db.query("UPDATE outbox SET body = ? WHERE id = ?").run(JSON.stringify(item), row.id);
+    await link.sync();
+    expect(cloud.items.map((i) => i.decision.mode)).toEqual(["enforce", "shadow"]);
+    expect(guard.store.outboxCount()).toBe(0);
+    expect(link.status.rejected).toBe(1);
+    expect(link.status.refused).toEqual([expect.objectContaining({ what: "decision", id: item.decision.localId, reason: "rejected by the cloud: enforce: wouldBe differs from decision" })]);
+    expect((guard.linkStatus!() as { rejected: number }).rejected).toBe(1);
+    await link.sync();
+    expect(cloud.received.filter((id) => id === item.decision.localId)).toHaveLength(1);
+    // the count survives a restart
+    const path = guard.config.path;
+    await link.stop();
+    guard.close();
+    guard = await Guard.open(path, { registry: fakeRegistry() });
+    link = new Link(guard, LINK_TOKEN, quiet);
+    expect(link.status.rejected).toBe(1);
   });
 
   test("a signed approval from the cloud releases the held action; the next receipt records who approved", async () => {

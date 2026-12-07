@@ -165,6 +165,7 @@ async function loadLink() {
   const host = $("link");
   if (!l.enabled) { host.textContent = "Not linked to Snayu Cloud (no link in the config)."; host.className = "soft"; return; }
   const bits = [(l.connected ? "Linked to " : "NOT connected to ") + l.url + (l.projectId ? " (project " + l.projectId + ")" : ""), l.outbox + " decision(s) queued"];
+  if (l.rejected) bits.push(l.rejected + " decision(s) rejected by the cloud (dropped)");
   if (!l.connected && l.lastError) bits.push("last error: " + l.lastError + (l.nextAttemptAt ? "; next try " + l.nextAttemptAt : ""));
   if (l.approvalKeyMismatch) bits.push("the cloud's approval key differs from the pinned one: its approvals are refused");
   bits.push("route modes from the cloud: " + (l.remoteModes ? "on" : "off") + "; bundles from the cloud: " + (l.remoteBundles ? "on" : "off"));

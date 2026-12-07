@@ -18,7 +18,7 @@ token (`slk_...`) is created per Guard in the console and shown once. Redirects 
 | call | when | what |
 |---|---|---|
 | `POST /hello` | at start and after every failed round | Guard key id and public key, version, the bundle in use (name, version, policyHash), adapter names, route modes. The answer names the Guard and project, the cloud's route modes, its approval key (compared with the pinned one, never used), and the poll interval (clamped to 1-300 s). |
-| `POST /decisions` | soon after each decision (200 ms), and every poll | `{ items: [{ decision: LinkDecision, receipt?, approval? }] }`, up to 100 items or about 4 MB per call. Items the cloud lists in `accepted` leave the outbox; the rest are sent again. The cloud is idempotent on `(guardId, localId)`. |
+| `POST /decisions` | soon after each decision (200 ms), and every poll | `{ items: [{ decision: LinkDecision, receipt?, approval? }] }`, up to 100 items or about 4 MB per call. The answer is `{ accepted: localId[], rejected: [{localId, error}] }`. Accepted items leave the outbox; rejected ones leave it too, are logged and counted (`rejected` in `GET /v1/link`, kept across restarts) and are never sent again; the rest are sent again. The cloud is idempotent on `(guardId, localId)`. |
 | `POST /health` | at most once a minute | each configured adapter's last success, last error and fact count |
 | `GET /approvals?after=CURSOR` | every poll | decided approvals, oldest first; the cursor is stored in Guard's database |
 | `GET /routes` | every poll, only if `remoteModes` | the project's route modes |

@@ -17,7 +17,7 @@ import type { AdapterHealth } from "./link-protocol.ts";
 import { Store } from "./store.ts";
 
 /** Keys in the store's link_state table. */
-export const STATE = { routes: "remote_routes", revocations: "revocations", bundle: "remote_bundle", cursor: "approvals_cursor" } as const;
+export const STATE = { routes: "remote_routes", revocations: "revocations", bundle: "remote_bundle", cursor: "approvals_cursor", rejected: "rejected_count" } as const;
 
 export class Guard {
   /** Route modes from the cloud (used only when link.remoteModes is true). */
