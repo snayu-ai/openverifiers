@@ -8,6 +8,7 @@
  *   GET  /v1/receipts/:id/verify   Guard's own replay of it (extension)
  *   GET  /v1/receipts/:id/graph    its answer graph as SVG (extension)
  *   GET  /v1/decisions?limit=50
+ *   POST /v1/decisions/:id/override  { "reason": "...", "by": "maria" }  (approver token only)
  *   GET  /v1/health
  *   GET  /                         the console (no data; it calls /v1 with the token you enter)
  *
@@ -104,6 +105,9 @@ export function checkTokens(t: Tokens): string | null {
   return null;
 }
 
+/** A person's name as recorded with an approval or an override: a label, not an identity. */
+const NAME = /^[A-Za-z0-9_.@-]{1,100}$/;
+
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export function handler(guard: Guard, tokens: Tokens) {
@@ -168,12 +172,24 @@ export function handler(guard: Guard, tokens: Tokens) {
         if (req.method !== "POST") return error(405, "GET or POST");
         if (!isApprover) return error(403, "approving or denying needs the approver token, not the agent token");
         const body = await readJson(req);
-        if (!isRecord(body) || typeof body.approve !== "boolean" || typeof body.approver !== "string" || !/^[A-Za-z0-9_.@-]{1,100}$/.test(body.approver)) {
+        if (!isRecord(body) || typeof body.approve !== "boolean" || typeof body.approver !== "string" || !NAME.test(body.approver)) {
           return error(400, 'body must be { "approve": true|false, "approver": "name" } (name: letters, digits, _ . @ -)');
         }
         if (!guard.store.approval(apr[1]!)) return error(404, "no such approval");
         const { row, changed } = guard.store.decideApproval(apr[1]!, body.approve, body.approver);
         return changed ? json({ approval: row }) : json({ error: `already ${row!.state}`, approval: row }, 409);
+      }
+      const ov = /^\/v1\/decisions\/([1-9][0-9]{0,15})\/override$/.exec(path);
+      if (ov) {
+        if (req.method !== "POST") return error(405, "POST only");
+        if (!isApprover) return error(403, "overriding needs the approver token, not the agent token");
+        const body = await readJson(req);
+        if (!isRecord(body) || typeof body.reason !== "string" || !body.reason.trim() || body.reason.length > 1000 || typeof body.by !== "string" || !NAME.test(body.by)) {
+          return error(400, 'body must be { "reason": "why the decision was wrong" (1-1000 characters), "by": "name" } (name: letters, digits, _ . @ -)');
+        }
+        const r = guard.store.addOverride(Number(ov[1]), body.reason.trim(), body.by);
+        if (!r.row) return error(404, "no such decision");
+        return r.changed ? json({ decision: r.row }) : json({ error: r.error, decision: r.row }, 409);
       }
       const rc = /^\/v1\/receipts\/(rcpt_[0-9a-f]{16})(\/verify|\/graph)?$/.exec(path);
       if (rc && req.method === "GET") {

@@ -62,9 +62,30 @@ async function loadDecisions() {
     const td = cell(tr, "");
     if (d.receiptId) { const a = el("a", d.receiptId, "mono"); a.addEventListener("click", () => showReceipt(d.receiptId)); td.append(a); }
     cell(tr, d.ms.toFixed(1) + " ms", "soft");
+    const otd = cell(tr, "");
+    if (d.override) otd.append(el("div", "overridden by " + d.override.by + ": " + d.override.reason, "err"));
+    else if (d.wouldBe === "block" || d.wouldBe === "hold") {
+      const b = el("button", "Mark wrong", "bad"); b.type = "button";
+      b.addEventListener("click", () => override(d, otd));
+      otd.append(b);
+    }
     body.append(tr);
   }
-  if (!decisions.length) { const tr = el("tr"); const td = el("td", "No decisions yet.", "soft"); td.colSpan = 9; tr.append(td); body.append(tr); }
+  if (!decisions.length) { const tr = el("tr"); const td = el("td", "No decisions yet.", "soft"); td.colSpan = 10; tr.append(td); body.append(tr); }
+}
+
+async function override(d, host) {
+  const approverToken = $("approverToken").value;
+  const by = $("approverName").value;
+  if (!approverToken || !/^[A-Za-z0-9_.@-]{1,100}$/.test(by)) { status("To mark a decision wrong, enter the approver token and your name above.", true); return; }
+  const reason = prompt("Why was this " + d.wouldBe + " wrong?");
+  if (!reason || !reason.trim()) return;
+  try {
+    const r = await api("/v1/decisions/" + d.id + "/override", { method: "POST", body: JSON.stringify({ reason, by }) }, approverToken);
+    const out = await r.json();
+    if (!r.ok) host.replaceChildren(el("span", out.error || "failed", "err"));
+    await refresh();
+  } catch (e) { status(e.message, true); }
 }
 
 async function loadApprovals() {
@@ -166,10 +187,11 @@ export function consolePage(nonce: string): string {
 <p class="soft">Each decision comes from the policy run by the Bun kernel; its trace is re-checked by the independent checker before any answer is read. Policies are lowered by the Python front end, which is untrusted; Guard policies use comparisons and arithmetic on known values only. A receipt proves what the policy says about the facts Guard read, not that the facts were true at the source.</p>
 <h2>Waiting for approval</h2>
 <p class="soft">Approving or denying needs the approver token, a credential separate from the agent's. It is kept in this page only, never stored. The name you type is recorded as a label, not checked as an identity.</p>
-<div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"></div>
+<div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"><input id="approverName" autocomplete="off" placeholder="your name (for overrides)" aria-label="Your name"></div>
 <div id="approvals"></div>
 <h2>Decisions</h2>
-<table><thead><tr><th>time</th><th>request</th><th>target</th><th>actor</th><th>decision</th><th>mode</th><th>reasons / missing</th><th>receipt</th><th>took</th></tr></thead><tbody id="decisions"></tbody></table>
+<p class="soft">"Mark wrong" records an override: a person says this block or hold (or, in shadow mode, would-be block or hold) was wrong. It counts as a false block in the pilot report; it does not release the action (approve it for that).</p>
+<table><thead><tr><th>time</th><th>request</th><th>target</th><th>actor</th><th>decision</th><th>mode</th><th>reasons / missing</th><th>receipt</th><th>took</th><th>override</th></tr></thead><tbody id="decisions"></tbody></table>
 <h2>Receipt</h2><div id="receipt"><p class="soft">Pick a receipt above.</p></div>
 </main>
 <script nonce="${nonce}">${SCRIPT}</script>

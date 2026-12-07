@@ -168,3 +168,66 @@ describe("shadow mode", () => {
     await expect(openGuard("bad-routes", { routes: { refund: "off" } })).rejects.toThrow('must be "shadow" or "enforce"');
   });
 });
+
+describe("overrides", () => {
+  const TOKEN = "agent-token-override-0123";
+  const APPROVER = "approver-token-override-0123";
+  let guard: Guard;
+  let server: ReturnType<typeof serve>;
+  const call = (path: string, init: RequestInit = {}, token = TOKEN) => fetch(`http://127.0.0.1:${server.port}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" } });
+  const check = async (order: string, cents: number) => {
+    await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "action", type: "refund", target: order, args: { amount_cents: cents } }) });
+    return (await (await call("/v1/decisions?limit=1")).json()).decisions[0];
+  };
+  const override = (id: number, body: unknown, token = APPROVER) => call(`/v1/decisions/${id}/override`, { method: "POST", body: JSON.stringify(body) }, token);
+  beforeAll(async () => {
+    guard = await openGuard("override-http", { routes: { tool_bash: "shadow" } });
+    server = serve(guard, { agent: TOKEN, approver: APPROVER }, 0);
+  });
+  afterAll(() => {
+    server.stop(true);
+    guard.close();
+  });
+
+  test("only the approver token may override; it is stored once and shown with the decision", async () => {
+    const d = await check("order_1042", 55000);
+    expect(d.decision).toBe("block");
+    expect(d.override).toBeNull();
+    const self = await override(d.id, { reason: "agent says fine", by: "finance-agent-3" }, TOKEN);
+    expect(self.status).toBe(403);
+    const ok = await override(d.id, { reason: "the store credit was reversed last week", by: "maria" });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).decision.override).toMatchObject({ reason: "the store credit was reversed last week", by: "maria" });
+    const again = await override(d.id, { reason: "twice", by: "omar" });
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toBe("already overridden");
+    const row = (await (await call("/v1/decisions?limit=5")).json()).decisions.find((x: { id: number }) => x.id === d.id);
+    expect(row.override.by).toBe("maria");
+  });
+
+  test("an allow cannot be overridden; unknown decisions 404; bad bodies 400", async () => {
+    const a = await check("order_1001", 100);
+    expect(a.decision).toBe("allow");
+    expect((await override(a.id, { reason: "x", by: "maria" })).status).toBe(409);
+    expect((await override(999999, { reason: "x", by: "maria" })).status).toBe(404);
+    expect((await override(a.id, { reason: "", by: "maria" })).status).toBe(400);
+    expect((await override(a.id, { reason: "x", by: "not a name!" })).status).toBe(400);
+    expect((await override(a.id, { reason: "x".repeat(1001), by: "maria" })).status).toBe(400);
+    expect((await call(`/v1/decisions/${a.id}/override`, {}, APPROVER)).status).toBe(405);
+  });
+
+  test("a shadow would-block can be overridden; a hold too", async () => {
+    await call("/v1/check", { method: "POST", body: JSON.stringify({ kind: "action", type: "tool_bash", target: "rm", args: {} }) });
+    const s = (await (await call("/v1/decisions?limit=1")).json()).decisions[0];
+    expect(s).toMatchObject({ decision: "allow", mode: "shadow" });
+    expect(["block", "hold"]).toContain(s.wouldBe);
+    expect((await override(s.id, { reason: "rm in a temp dir is fine", by: "maria" })).status).toBe(200);
+    const h = await check("order_1001", 55000);
+    expect(h.decision).toBe("hold");
+    expect((await override(h.id, { reason: "below our real limit", by: "maria" })).status).toBe(200);
+  });
+
+  test("the console offers Mark wrong", async () => {
+    expect(await (await fetch(`http://127.0.0.1:${server.port}/`)).text()).toContain("Mark wrong");
+  });
+});

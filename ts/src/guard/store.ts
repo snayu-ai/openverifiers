@@ -32,6 +32,14 @@ export interface DecisionRow {
   wouldBe: string;
   /** The id the link sends to the cloud. */
   localId: string;
+  /** A person's mark that this block or hold was wrong (a false block). */
+  override: Override | null;
+}
+
+export interface Override {
+  reason: string;
+  by: string;
+  at: string;
 }
 
 export interface ApprovalRow {
@@ -57,7 +65,12 @@ CREATE TABLE IF NOT EXISTS approvals (
   created_at TEXT NOT NULL, decided_at TEXT, approver TEXT);
 CREATE INDEX IF NOT EXISTS approvals_state ON approvals (state);
 CREATE INDEX IF NOT EXISTS decisions_at ON decisions (at);
+CREATE TABLE IF NOT EXISTS overrides (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, decision_id INTEGER NOT NULL UNIQUE REFERENCES decisions (id),
+  reason TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL);
 `;
+
+const DECISIONS = "SELECT d.*, o.reason AS o_reason, o.by AS o_by, o.at AS o_at FROM decisions d LEFT JOIN overrides o ON o.decision_id = d.id";
 
 /** Columns added after v0, for databases made before them. */
 const DECISION_COLUMNS: [string, string][] = [
@@ -107,18 +120,18 @@ export class Store {
   }
 
   decisions(limit = 50): DecisionRow[] {
-    const rows = this.db.query("SELECT * FROM decisions ORDER BY id DESC LIMIT ?").all(Math.max(1, Math.min(500, limit))) as Raw[];
+    const rows = this.db.query(`${DECISIONS} ORDER BY d.id DESC LIMIT ?`).all(Math.max(1, Math.min(500, limit))) as Raw[];
     return rows.map((r) => this.decisionRow(r));
   }
 
   decision(id: number): DecisionRow | null {
-    const r = this.db.query("SELECT * FROM decisions WHERE id = ?").get(id) as Raw | null;
+    const r = this.db.query(`${DECISIONS} WHERE d.id = ?`).get(id) as Raw | null;
     return r ? this.decisionRow(r) : null;
   }
 
   /** Decisions at or after `since` (ISO time), oldest first. */
   decisionsSince(since: string): DecisionRow[] {
-    return (this.db.query("SELECT * FROM decisions WHERE at >= ? ORDER BY id").all(since) as Raw[]).map((r) => this.decisionRow(r));
+    return (this.db.query(`${DECISIONS} WHERE d.at >= ? ORDER BY d.id`).all(since) as Raw[]).map((r) => this.decisionRow(r));
   }
 
   private decisionRow(r: Raw): DecisionRow {
@@ -139,7 +152,23 @@ export class Store {
       mode: r.mode === "shadow" ? "shadow" : "enforce",
       wouldBe: String(r.would_be ?? r.decision),
       localId: r.local_id === null || r.local_id === undefined ? `dec_row${r.id}` : String(r.local_id),
+      override: r.o_at === null || r.o_at === undefined ? null : { reason: String(r.o_reason), by: String(r.o_by), at: String(r.o_at) },
     };
+  }
+
+  /**
+   * Mark a decision's block or hold (or, in shadow mode, its would-be block or hold) as wrong.
+   * Once per decision: a second override changes nothing. It records a measure (a false block);
+   * it does not release anything.
+   */
+  addOverride(decisionId: number, reason: string, by: string, now = new Date()): { row: DecisionRow | null; changed: boolean; error?: string } {
+    return this.db.transaction(() => {
+      const row = this.decision(decisionId);
+      if (!row) return { row, changed: false, error: "no such decision" };
+      if (row.wouldBe !== "block" && row.wouldBe !== "hold") return { row, changed: false, error: `only a block or hold can be overridden (this decision is ${row.wouldBe})` };
+      const r = this.db.query("INSERT OR IGNORE INTO overrides (decision_id, reason, by, at) VALUES (?, ?, ?, ?)").run(decisionId, reason, by, now.toISOString());
+      return r.changes === 1 ? { row: this.decision(decisionId), changed: true } : { row, changed: false, error: "already overridden" };
+    })();
   }
 
   receipt(id: string): Receipt | null {
