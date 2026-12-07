@@ -1,11 +1,43 @@
-# OpenVerifiers
+# OpenVerifiers🚦
 
-Write domain knowledge as code, check every conclusion with a small trusted
-kernel, and answer queries with a proof, a refutation, or an honest UNKNOWN.
+**Verify AI agent claims and actions before they count.**
+
+OpenVerifiers lets you write the rules as code, check every conclusion with a small
+trusted kernel, and answer with a proof, a refutation, or an honest UNKNOWN.
 
 > Nothing becomes TRUE unless it traces, through checked rules, back to
 > declared axioms and stated facts. The evaluator proposes; only the checker
 > decides.
+
+## Snayu Guard: the gate for agents (Bun)
+
+An agent asks Guard before it **acts** (refund, deploy, delete, merge) or before its
+**claim** counts ("task 7 is done"). Guard reads the facts itself from the real systems,
+runs the policy through the kernel and its independent checker, and answers `allow`
+(with a signed receipt), `block` (with the reasons) or `hold` (what is missing, or who
+must approve). It fails closed.
+
+```bash
+cd ts && bun install
+bun run corpus                    # needs uv: Python writes the corpus the Bun tests compare with
+bun test                          # kernel, checker, Guard, doors, attack suite
+bun examples/guard/demo.ts        # the demo: an agent's refund and "done" claims, gated
+```
+
+| part | where |
+|---|---|
+| Design contract: decisions, policies, receipts, threat model | [ts/GUARD.md](ts/GUARD.md) |
+| Fact adapters: git, GitHub, tests (JUnit, SARIF), HTTP, JSON, Stripe, ledger | [ts/src/facts/](ts/src/facts/) |
+| Doors: TypeScript SDK, MCP server, Claude Code hooks, Python client | [ts/src/doors/](ts/src/doors/), [ts/integrations/](ts/integrations/) |
+| Example policies | [drafts/policies/guard/](drafts/policies/guard/) |
+| The Bun kernel, checker and graphs, tested against Python | [ts/README.md](ts/README.md) |
+
+The `.ov` language front end and the lowering are still Python: the Bun side takes the
+RawOV program the Python front end produces. Read
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on a PROVEN; it lists an open
+bug (backlog T0) that can give a wrong PROVEN.
+
+## The Python reference
 
 **Status: v1 Milestones 0, 1 and 1b are done.** That covers the RawOV kernel
 IR, the labelled evaluator, the independent checker, the `.ov` language front

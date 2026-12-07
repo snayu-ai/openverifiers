@@ -232,3 +232,17 @@ milestone. Newest milestone first.
 - **Dependencies from `ov audit --dag` can be larger than minimal.** Each
   deletion trial has a shorter time limit, and a premise is kept when the
   trial times out. Never smaller than the real set.
+
+## Open: a wrong PROVEN from partial operations (backlog T0, found 2026-12-05)
+
+- **A candidate whose term has no value can survive as the only answer.** A FIND over a
+  generator eliminates a candidate only when a statement about it is derivably false, and
+  calls the last candidate left PROVEN. A statement whose term has no value (`1 / 0`,
+  `0 ^ -1`, `(-4) ^ 0.5`) is false, and so is its negation, so that candidate is never
+  eliminated: `(-4) ^ Q = 2` with Q in {0.5, 1} gives PROVEN Q = 0.5, and `1 / Q in
+  [0, 10]` gives PROVEN Q = 0. `4 ^ Q = 3` gives PROVEN Q = 0.5, which is false: RawOV's
+  `^` computes integer exponents only. Cause: the lowering (`lower/lower.py`, untrusted),
+  not the checker.
+- **Until the fix lands:** treat a FIND answer as unchecked when the statements about the
+  unknown use `/` or `^` with an unknown divisor or exponent. A fix is written and passes
+  CI; it is waiting for an outside security review.
