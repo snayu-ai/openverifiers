@@ -276,6 +276,27 @@ describe("link", () => {
     expect(link.status.refused).toEqual([]);
   });
 
+  test("approvalId must be Guard's own apr_ id of the held action, not the cloud's id or another hold's (CONTRACT 7.3)", async () => {
+    guard = await openLinked(cloud);
+    link = new Link(guard, LINK_TOKEN, quiet);
+    const held = await guard.check(refund("order_1001", 55000));
+    const other = await guard.check(refund("order_1001", 60000));
+    expect(other.approvalId).toMatch(/^apr_/);
+    expect(other.approvalId).not.toBe(held.approvalId);
+    cloud.approvals.push(
+      await signedApproval("apv_7f3a9c0e5b2d4f61", held.action), // the cloud's own id
+      await signedApproval(other.approvalId!, held.action), // another hold's Guard id
+      await signedApproval(held.approvalId!, held.action),
+    );
+    await link.sync();
+    const reasons = link.status.refused.map((r) => r.reason);
+    expect(reasons).toHaveLength(2);
+    expect(reasons[0]).toBe("malformed approval: bad approvalId");
+    expect(reasons[1]).toContain(`approval ${other.approvalId} is for action ${other.action}, not ${held.action}`);
+    expect(guard.store.approval(held.approvalId!)!.state).toBe("approved");
+    expect(guard.store.approval(other.approvalId!)!.state).toBe("pending");
+  });
+
   test("a denial from the cloud blocks the held action", async () => {
     guard = await openLinked(cloud);
     link = new Link(guard, LINK_TOKEN, quiet);

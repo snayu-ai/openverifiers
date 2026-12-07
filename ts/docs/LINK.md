@@ -51,7 +51,8 @@ The cloud never produces an `allow` and never holds Guard's key. What it sends i
      by that key, of `canonical({approvalId, action, approve, approver, reason, decidedAt, keyId})`
      (canonical JSON of `src/guard/util.ts`: sorted keys, no spaces). The key is **pinned in the
      config**; the key the cloud announces in hello is only compared, and a mismatch is shown;
-   - Guard holds a **pending** approval with that id **for that action**;
+   - `approvalId` is **Guard's own** `apr_` id (the one sent up with the held decision; the cloud keeps
+     its own ids internally), and Guard holds a **pending** approval with that id **for that action**;
    - if the request's type is listed in `link.requirePasskey`, `webauthn` is present and is a valid
      WebAuthn assertion by a passkey listed in `link.approverKeysFile` (section 4).
 
