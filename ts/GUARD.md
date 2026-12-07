@@ -224,13 +224,15 @@ a block or hold (or a shadow would-be block or hold) as wrong. Once per decision
 an allow cannot be overridden (409). It is a measure, a false block; it does not release the action.
 
 **Report.** `ovb guard report --config F [--since 7d|24h|30m|ISO] [--json]` prints, from Guard's
-store, the measures of the pilot offer (`snayu-hq/business/04-pilot-offer.md` section 3): per
-route and mode, counts of allow, block, hold, would-block and would-hold; overrides and the
-false-block rate (overrides / decisions on the route); holds and holds resolved (a later real allow
-of the same action, or an approval); p50 and p95 decision ms for actions and for claims separately;
-approval wait p50 and p95; receipts verified (counted by the cloud only; `null` here). The JSON type
-and its computation are in `src/guard/report.ts` (pure; package export `openverifiers/report`), so
-the cloud's report has the same shape.
+store, the measures of the pilot offer (`snayu-hq/business/04-pilot-offer.md` section 3), with the
+semantics of the cloud contract section 7.9: one row per (kind, type, mode) with `allow`, `block`,
+`hold` (real decisions; in shadow rows real blocks and holds go to `wouldBlock`, `wouldHold`),
+`overrides` (decisions with an override) and `falseBlockRate` (overrides / decisions), `holds` and
+`holdsResolved` (a later real allow of the same action, or an approved approval); `latency` p50 and
+p95 for actions and for claims; `approvalWait` p50 and p95; `receipts` (the cloud's counts; `null`
+here). The `Report` type and `buildReport` (a pure function over plain decision, approval and
+override rows) are in `src/guard/report.ts` (package export `openverifiers/report`); the cloud
+imports them, so both reports are one shape and one computation.
 
 **Link.** `docs/LINK.md`: decisions and receipts go up, signed approvals, route modes, bundles and
 revocations come down, all outbound from Guard and checked by Guard's own rules.

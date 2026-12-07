@@ -59,15 +59,17 @@ export function sinceTime(s: string, now: Date): Date | null {
   return /^\d{4}-\d{2}-\d{2}/.test(s) && !Number.isNaN(t) ? new Date(t) : null;
 }
 
-/** The report's input from Guard's own store. */
+/** The report's input from Guard's own store (decisions after `to` are included: they can resolve a hold). */
 export function reportInput(store: Store, from: Date, to: Date): ReportInput {
   const since = from.toISOString();
+  const decisions = store.decisionsSince(since);
   return {
     from: since,
     to: to.toISOString(),
-    decisions: store.decisionsSince(since).map((d) => ({ at: d.at, action: d.action, kind: d.kind, type: d.type, mode: d.mode, decision: d.decision, wouldBe: d.wouldBe, ms: d.ms, overridden: d.override !== null })),
+    decisions: decisions.map((d) => ({ id: d.id, at: d.at, action: d.action, kind: d.kind as ReportInput["decisions"][number]["kind"], type: d.type, mode: d.mode, decision: d.decision, wouldBe: d.wouldBe, ms: d.ms })),
     approvals: store.approvalsSince(since),
-    receiptsVerified: null,
+    overrides: decisions.filter((d) => d.override !== null).map((d) => ({ decisionId: d.id })),
+    receipts: null,
   };
 }
 

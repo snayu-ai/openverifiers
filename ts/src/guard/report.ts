@@ -1,26 +1,33 @@
 /**
- * The weekly pilot report (CONTRACT section 3; snayu-hq/business/04-pilot-offer.md section 3).
- * Pure: no file IO, no runtime APIs. `ovb guard report` feeds it Guard's own store; Snayu Cloud
- * feeds it the decisions received over the link, so both compute the same JSON shape.
+ * The pilot report (CONTRACT sections 3 and 7.9; snayu-hq/business/04-pilot-offer.md section 3):
+ * one shape and one computation, used by `ovb guard report` on Guard's own store and by Snayu
+ * Cloud on the decisions it received over the link. Pure: plain rows in, JSON out; no file IO,
+ * no database types, no runtime APIs (browser-safe).
  *
- * Counted per route (request type) and mode:
- * - enforce: allow, block, hold as the agent was told;
- * - shadow: allow (the real decision was allow), wouldBlock, wouldHold (the agent was told allow);
- * - overrides (a person marked the block or hold wrong) and the false-block rate: overrides
- *   divided by all decisions on that route and mode;
- * - holds (real decision hold, enforced or not) and holds resolved: a later real allow for the
- *   same action, or an approved approval for it.
- * Also p50 and p95 decision time for actions and for claims separately, the approval wait
- * (created to decided) p50 and p95, and receipts verified (counted by the cloud only; null here).
+ * Counting rules:
+ * - One row per (kind, type, mode). Decisions with from <= at < to are counted.
+ * - `allow`, `block`, `hold` count the real decision (`wouldBe`). In a shadow row the agent was
+ *   always told allow, so `block` and `hold` are 0 there and the real blocks and holds are
+ *   `wouldBlock` and `wouldHold`; in an enforce row `wouldBlock` and `wouldHold` are 0.
+ * - `overrides`: decisions in the row with at least one override (a person marked the block or
+ *   hold as wrong). `falseBlockRate` = overrides / decisions, null when decisions is 0.
+ * - `holds`: decisions whose real decision is hold. `holdsResolved`: those followed by a real
+ *   allow for the same action symbol (later in time; decisions after `to` may be passed in for
+ *   this), or whose action has an approved approval.
+ * - `latency`: decision ms, actions and claims separately; `approvalWait`: created to decided, for
+ *   approvals created in the window. Percentiles are nearest-rank.
+ * - `receipts`: the cloud's receipt counts; null for Guard's local report.
  */
 
 export type ReportMode = "shadow" | "enforce";
+export type ReportKind = "action" | "claim";
 
-/** One decision, as Guard stores it or as the cloud received it (LinkDecision). */
-export interface ReportDecision {
+/** One decision: a row of Guard's store or of the cloud's decisions table. */
+export interface ReportDecisionRow {
+  id: string | number;
   at: string;
   action: string;
-  kind: string;
+  kind: ReportKind;
   type: string;
   mode: ReportMode;
   /** What the agent was told. */
@@ -28,29 +35,55 @@ export interface ReportDecision {
   /** The real decision (equal to `decision` in enforce mode). */
   wouldBe: string;
   ms: number;
-  /** True if a person overrode it as wrong. */
-  overridden: boolean;
 }
 
-export interface ReportApproval {
+export interface ReportApprovalRow {
   action: string;
   state: string;
   createdAt: string;
   decidedAt: string | null;
 }
 
-export interface ReportInput {
-  /** The window, ISO-8601 UTC: decisions with from <= at < to are counted. */
-  from: string;
-  to: string;
-  /** Decisions in the window; later ones may be included (they can resolve a hold). */
-  decisions: readonly ReportDecision[];
-  approvals: readonly ReportApproval[];
-  /** Receipts re-checked with the open-source checker: known to the cloud only. */
-  receiptsVerified?: number | null;
+export interface ReportOverrideRow {
+  /** The `id` of the decision overridden. */
+  decisionId: string | number;
 }
 
-export interface Counts {
+export interface ReportReceipts {
+  stored: number;
+  verified: number;
+  failed: number;
+  unchecked: number;
+  links: number;
+  linkViews: number;
+}
+
+export interface ReportInput {
+  /** ISO-8601 UTC, inclusive. */
+  from: string;
+  /** ISO-8601 UTC, exclusive. */
+  to: string;
+  /** Default: now. */
+  generatedAt?: string;
+  decisions: readonly ReportDecisionRow[];
+  approvals: readonly ReportApprovalRow[];
+  overrides: readonly ReportOverrideRow[];
+  /** Counted by the cloud only; Guard passes null. */
+  receipts?: ReportReceipts | null;
+}
+
+export interface Percentiles {
+  /** Number of samples. */
+  n: number;
+  /** Milliseconds; null when n is 0. */
+  p50: number | null;
+  p95: number | null;
+}
+
+export interface ReportRow {
+  kind: ReportKind;
+  type: string;
+  mode: ReportMode;
   decisions: number;
   allow: number;
   block: number;
@@ -58,36 +91,27 @@ export interface Counts {
   wouldBlock: number;
   wouldHold: number;
   overrides: number;
-  /** overrides / decisions; null when there are no decisions. */
   falseBlockRate: number | null;
   holds: number;
   holdsResolved: number;
-  /** holdsResolved / holds; null when there are no holds. */
-  holdsResolvedRate: number | null;
 }
 
-export interface RouteReport extends Counts {
-  type: string;
-  mode: ReportMode;
-}
+export type ReportTotals = Omit<ReportRow, "kind" | "type" | "mode">;
 
-export interface Percentiles {
-  n: number;
-  p50: number | null;
-  p95: number | null;
-}
-
-export interface PilotReport {
+export interface Report {
   v: 1;
+  /** ISO-8601 UTC, inclusive. */
   from: string;
+  /** ISO-8601 UTC, exclusive. */
   to: string;
-  routes: RouteReport[];
-  totals: Counts;
-  /** Decision time in ms, measured by Guard (adapters included). */
-  latencyMs: { action: Percentiles; claim: Percentiles };
-  /** From hold-for-approval to a person's decision, in ms. */
-  approvalWaitMs: Percentiles;
-  receiptsVerified: number | null;
+  generatedAt: string;
+  rows: ReportRow[];
+  totals: ReportTotals;
+  /** Decision time, from request received to answer sent, measured by Guard. */
+  latency: { action: Percentiles; claim: Percentiles };
+  /** Time from hold-for-approval to a person's decision. */
+  approvalWait: Percentiles;
+  receipts: ReportReceipts | null;
 }
 
 /** Nearest-rank percentile of a list (null when empty). */
@@ -102,48 +126,41 @@ function percentiles(xs: readonly number[]): Percentiles {
   return { n: xs.length, p50: round(percentile(xs, 0.5)), p95: round(percentile(xs, 0.95)) };
 }
 
-function empty(): Counts {
-  return { decisions: 0, allow: 0, block: 0, hold: 0, wouldBlock: 0, wouldHold: 0, overrides: 0, falseBlockRate: null, holds: 0, holdsResolved: 0, holdsResolvedRate: null };
+function empty(): ReportTotals {
+  return { decisions: 0, allow: 0, block: 0, hold: 0, wouldBlock: 0, wouldHold: 0, overrides: 0, falseBlockRate: null, holds: 0, holdsResolved: 0 };
 }
 
-function rates(c: Counts): Counts {
-  return { ...c, falseBlockRate: c.decisions ? c.overrides / c.decisions : null, holdsResolvedRate: c.holds ? c.holdsResolved / c.holds : null };
-}
-
-export function buildReport(input: ReportInput): PilotReport {
+export function buildReport(input: ReportInput): Report {
   const from = Date.parse(input.from);
   const to = Date.parse(input.to);
   if (Number.isNaN(from) || Number.isNaN(to)) throw new Error("report window: from and to must be ISO times");
   const time = (s: string) => Date.parse(s);
   const inWindow = input.decisions.filter((d) => time(d.at) >= from && time(d.at) < to);
-  // the earliest real allow and approval of each action, to tell whether a hold was resolved
+  const overridden = new Set(input.overrides.map((o) => String(o.decisionId)));
   const allowAt = new Map<string, number[]>();
   for (const d of input.decisions) if (d.wouldBe === "allow") allowAt.set(d.action, [...(allowAt.get(d.action) ?? []), time(d.at)]);
   const approved = new Set(input.approvals.filter((a) => a.state === "approved").map((a) => a.action));
-  const resolved = (d: ReportDecision) => approved.has(d.action) || (allowAt.get(d.action) ?? []).some((t) => t > time(d.at));
+  const resolved = (d: ReportDecisionRow) => approved.has(d.action) || (allowAt.get(d.action) ?? []).some((t) => t > time(d.at));
 
-  const routes = new Map<string, RouteReport>();
+  const rows = new Map<string, ReportRow>();
   const totals = empty();
   for (const d of inWindow) {
-    const key = `${d.type}\u0000${d.mode}`;
-    let r = routes.get(key);
-    if (!r) routes.set(key, (r = { type: d.type, mode: d.mode, ...empty() }));
+    const key = `${d.kind}\u0000${d.type}\u0000${d.mode}`;
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { kind: d.kind, type: d.type, mode: d.mode, ...empty() }));
     for (const c of [r, totals]) {
       c.decisions++;
-      if (d.mode === "shadow") {
-        if (d.wouldBe === "allow") c.allow++;
-        else if (d.wouldBe === "block") c.wouldBlock++;
-        else if (d.wouldBe === "hold") c.wouldHold++;
-      } else if (d.decision === "allow") c.allow++;
-      else if (d.decision === "block") c.block++;
-      else if (d.decision === "hold") c.hold++;
-      if (d.overridden) c.overrides++;
+      if (d.wouldBe === "allow") c.allow++;
+      else if (d.wouldBe === "block") d.mode === "shadow" ? c.wouldBlock++ : c.block++;
+      else if (d.wouldBe === "hold") d.mode === "shadow" ? c.wouldHold++ : c.hold++;
+      if (overridden.has(String(d.id))) c.overrides++;
       if (d.wouldBe === "hold") {
         c.holds++;
         if (resolved(d)) c.holdsResolved++;
       }
     }
   }
+  const rate = <T extends ReportTotals>(c: T): T => ({ ...c, falseBlockRate: c.decisions ? c.overrides / c.decisions : null });
   const waits = input.approvals
     .filter((a) => a.decidedAt !== null && time(a.createdAt) >= from && time(a.createdAt) < to)
     .map((a) => time(a.decidedAt!) - time(a.createdAt))
@@ -152,11 +169,12 @@ export function buildReport(input: ReportInput): PilotReport {
     v: 1,
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
-    routes: [...routes.values()].map((r) => rates(r) as RouteReport).sort((a, b) => a.type.localeCompare(b.type) || a.mode.localeCompare(b.mode)),
-    totals: rates(totals),
-    latencyMs: { action: percentiles(inWindow.filter((d) => d.kind === "action").map((d) => d.ms)), claim: percentiles(inWindow.filter((d) => d.kind === "claim").map((d) => d.ms)) },
-    approvalWaitMs: percentiles(waits),
-    receiptsVerified: input.receiptsVerified ?? null,
+    generatedAt: input.generatedAt ?? new Date().toISOString(),
+    rows: [...rows.values()].map(rate).sort((a, b) => a.type.localeCompare(b.type) || a.kind.localeCompare(b.kind) || a.mode.localeCompare(b.mode)),
+    totals: rate(totals),
+    latency: { action: percentiles(inWindow.filter((d) => d.kind === "action").map((d) => d.ms)), claim: percentiles(inWindow.filter((d) => d.kind === "claim").map((d) => d.ms)) },
+    approvalWait: percentiles(waits),
+    receipts: input.receipts ?? null,
   };
 }
 
@@ -164,19 +182,20 @@ const pct = (x: number | null) => (x === null ? "-" : `${(x * 100).toFixed(1)}%`
 const ms = (x: number | null) => (x === null ? "-" : x >= 60_000 ? `${(x / 60_000).toFixed(1)} min` : `${x.toFixed(1)} ms`);
 
 /** The report as plain text, for a terminal or an email. */
-export function formatReport(r: PilotReport): string {
+export function formatReport(r: Report): string {
   const lines = [`Snayu Guard pilot report, ${r.from} to ${r.to}`, ""];
-  const head = ["route", "mode", "decisions", "allow", "block", "hold", "would-block", "would-hold", "overrides", "false-block rate", "holds resolved"];
-  const rows = [...r.routes.map((x) => [x.type, x.mode, x]), ["all", "", r.totals]].map(([type, mode, c]) => {
-    const k = c as Counts;
-    return [String(type), String(mode), String(k.decisions), String(k.allow), String(k.block), String(k.hold), String(k.wouldBlock), String(k.wouldHold), String(k.overrides), pct(k.falseBlockRate), `${k.holdsResolved}/${k.holds} (${pct(k.holdsResolvedRate)})`];
-  });
+  const head = ["kind", "route", "mode", "decisions", "allow", "block", "hold", "would-block", "would-hold", "overrides", "false-block rate", "holds resolved"];
+  const rows = [...r.rows.map((x): [string, string, string, ReportTotals] => [x.kind, x.type, x.mode, x]), ["", "all", "", r.totals] as [string, string, string, ReportTotals]].map(([kind, type, mode, k]) => [
+    kind, type, mode, String(k.decisions), String(k.allow), String(k.block), String(k.hold), String(k.wouldBlock), String(k.wouldHold), String(k.overrides), pct(k.falseBlockRate),
+    `${k.holdsResolved}/${k.holds} (${pct(k.holds ? k.holdsResolved / k.holds : null)})`,
+  ]);
   const width = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i]!.length)));
-  const fmt = (row: string[]) => row.map((x, i) => (i < 2 ? x.padEnd(width[i]!) : x.padStart(width[i]!))).join("  ").trimEnd();
+  const fmt = (row: string[]) => row.map((x, i) => (i < 3 ? x.padEnd(width[i]!) : x.padStart(width[i]!))).join("  ").trimEnd();
   lines.push(fmt(head), ...rows.map(fmt), "");
   const p = (label: string, x: Percentiles, f: (v: number | null) => string) => `${label.padEnd(24)} n=${x.n}  p50 ${f(x.p50)}  p95 ${f(x.p95)}`;
-  lines.push(p("decision time, actions", r.latencyMs.action, ms), p("decision time, claims", r.latencyMs.claim, ms), p("approval wait", r.approvalWaitMs, ms));
-  lines.push(`receipts verified        ${r.receiptsVerified === null ? "counted by Snayu Cloud only" : r.receiptsVerified}`);
+  lines.push(p("decision time, actions", r.latency.action, ms), p("decision time, claims", r.latency.claim, ms), p("approval wait", r.approvalWait, ms));
+  const rc = r.receipts;
+  lines.push(`receipts verified        ${rc === null ? "counted by Snayu Cloud only" : `${rc.verified} of ${rc.stored} stored (${rc.failed} failed, ${rc.unchecked} unchecked); ${rc.links} links, ${rc.linkViews} views`}`);
   lines.push("", "Shadow would-blocks are not catches until the customer confirms them. False-block rate = overrides / decisions on the route.");
   return lines.join("\n");
 }
