@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Bundle, makeBundle } from "../src/guard/bundle.ts";
+import { consolePage } from "../src/guard/console.ts";
 import { Guard } from "../src/guard/guard.ts";
 import { generateKeys, type KeyPair, sign } from "../src/guard/keys.ts";
 import { Link } from "../src/guard/link.ts";
@@ -270,6 +271,7 @@ describe("L6 and L7 (09-guard-log-injection-and-local-approve)", () => {
     expect((await ap.json()).error).toContain("passkey");
     expect((await chk()).decision).toBe("hold");
     guard.close();
+    expect(consolePage("n0nce")).toContain("cannot be approved or denied here: approve them with a passkey in Snayu Cloud");
   });
 });
 

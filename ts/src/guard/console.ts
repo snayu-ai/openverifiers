@@ -201,7 +201,7 @@ export function consolePage(nonce: string): string {
 <p class="soft">Each decision comes from the policy run by the Bun kernel; its trace is re-checked by the independent checker before any answer is read. Policies are lowered by the Python front end, which is untrusted; Guard policies use comparisons and arithmetic on known values only. A receipt proves what the policy says about the facts Guard read, not that the facts were true at the source.</p>
 <div id="link" class="soft"></div>
 <h2>Waiting for approval</h2>
-<p class="soft">Approving or denying needs the approver token, a credential separate from the agent's. It is kept in this page only, never stored. The name you type is recorded as a label, not checked as an identity.</p>
+<p class="soft">Approving or denying needs the approver token, a credential separate from the agent's. It is kept in this page only, never stored. The name you type is recorded as a label, not checked as an identity. Routes that require a passkey (<code>link.requirePasskey</code>) cannot be approved or denied here: approve them with a passkey in Snayu Cloud.</p>
 <div class="inline"><input id="approverToken" type="password" autocomplete="off" placeholder="approver token" aria-label="Approver token"><input id="approverName" autocomplete="off" placeholder="your name (for overrides)" aria-label="Your name"></div>
 <div id="approvals"></div>
 <h2>Decisions</h2>
