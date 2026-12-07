@@ -55,6 +55,18 @@ export interface HelloRequest {
   bundle: { name: string; version: string; policyHash: string } | null;
   adapters: string[];
   routes: Record<string, LinkMode>;
+  /** What this Guard will apply from the cloud (CONTRACT 8.14). */
+  capabilities: { remoteModes: boolean; remoteBundles: boolean; requirePasskey: string[] };
+}
+
+/** An approval decided locally with the approver token, reported so the cloud closes it (CONTRACT 8.15). */
+export interface ApprovalStateItem {
+  approvalId: string;
+  action: string;
+  state: "approved" | "denied";
+  decidedAt: string;
+  approver: string;
+  source: "local";
 }
 
 export interface HelloAnswer {
@@ -104,6 +116,8 @@ export interface SignedApproval {
   reason: string | null;
   decidedAt: string;
   keyId: string;
+  /** The key id of the Guard this approval is for (CONTRACT 8.2): binds it to one Guard. */
+  guardKeyId: string;
   /** Ed25519 by the cloud's approval key over canonical(signedFields(this)), base64. */
   signature: string;
   webauthn?: WebAuthnProof;
@@ -122,7 +136,7 @@ export interface ApproverKey {
 
 /** The fields the cloud's signature (and the passkey challenge) cover. */
 export function signedFields(a: Omit<SignedApproval, "signature" | "webauthn">): Record<string, unknown> {
-  return { approvalId: a.approvalId, action: a.action, approve: a.approve, approver: a.approver, reason: a.reason, decidedAt: a.decidedAt, keyId: a.keyId };
+  return { approvalId: a.approvalId, action: a.action, approve: a.approve, approver: a.approver, reason: a.reason, decidedAt: a.decidedAt, keyId: a.keyId, guardKeyId: a.guardKeyId };
 }
 
 /** The bytes the cloud signs: canonical JSON of the signed fields. */
@@ -135,7 +149,7 @@ export function approvalChallenge(a: Omit<SignedApproval, "signature" | "webauth
   return b64url(sha256(approvalMessage(a)));
 }
 
-const APPROVAL_KEYS = ["action", "approvalId", "approve", "approver", "decidedAt", "keyId", "reason", "signature"];
+const APPROVAL_KEYS = ["action", "approvalId", "approve", "approver", "decidedAt", "guardKeyId", "keyId", "reason", "signature"];
 const WEBAUTHN_KEYS = ["alg", "authenticatorData", "clientDataJSON", "credentialId", "publicKey", "signature"];
 
 /** Shape check of a SignedApproval from the network. Returns the problem, or null. */
@@ -151,6 +165,7 @@ export function approvalShapeProblem(x: unknown): string | null {
   if (x.reason !== null && typeof x.reason !== "string") return "reason must be a string or null";
   if (typeof x.decidedAt !== "string" || Number.isNaN(Date.parse(x.decidedAt))) return "bad decidedAt";
   if (typeof x.keyId !== "string" || typeof x.signature !== "string") return "bad keyId or signature";
+  if (typeof x.guardKeyId !== "string" || !/^[0-9a-f]{16}$/.test(x.guardKeyId)) return "bad guardKeyId";
   if (x.webauthn !== undefined) {
     const w = x.webauthn;
     if (!isRecord(w) || Object.keys(w).sort().join() !== WEBAUTHN_KEYS.join()) return `webauthn needs exactly ${WEBAUTHN_KEYS.join(", ")}`;
@@ -166,11 +181,15 @@ export interface PendingApproval {
   state: string;
   /** The request type (route), for requirePasskey. */
   type: string;
+  /** When Guard held the action (an approval cannot be decided before it). */
+  createdAt: string;
 }
 
 export interface AcceptOptions {
   /** The cloud's Ed25519 approval key, pinned in Guard's config (never learned from the network). */
   cloudApprovalKey: string;
+  /** This Guard's own key id: an approval for another Guard is refused. */
+  guardKeyId: string;
   pending: (approvalId: string) => PendingApproval | null;
   /** Route types whose approvals need a passkey assertion. */
   requirePasskey: readonly string[];
@@ -180,7 +199,11 @@ export interface AcceptOptions {
   relyingParty: RelyingParty | null;
 }
 
-export type AcceptResult = { ok: true; approval: SignedApproval } | { ok: false; reason: string };
+/**
+ * `label`: on a passkey route, who approved according to the customer's keys file
+ * (`email ?? name ?? userId`), never the cloud's word (CONTRACT 8.5).
+ */
+export type AcceptResult = { ok: true; approval: SignedApproval; label?: string } | { ok: false; reason: string };
 
 /**
  * Guard's rules for an approval from the cloud (CONTRACT section 2): the signature verifies
@@ -196,10 +219,12 @@ export async function acceptApproval(x: unknown, o: AcceptOptions): Promise<Acce
   const pinnedId = keyId(o.cloudApprovalKey);
   if (a.keyId !== pinnedId) return refuse(`signed with key ${a.keyId}, not the pinned cloud approval key ${pinnedId}`);
   if (!(await verify(o.cloudApprovalKey, approvalMessage(a), a.signature))) return refuse("bad signature (not by the pinned cloud approval key)");
+  if (a.guardKeyId !== o.guardKeyId) return refuse(`approval is for Guard ${a.guardKeyId}, not this Guard (${o.guardKeyId})`);
   const p = o.pending(a.approvalId);
   if (!p) return refuse(`no approval ${a.approvalId} is known to this Guard`);
   if (p.action !== a.action) return refuse(`approval ${a.approvalId} is for action ${p.action}, not ${a.action}`);
   if (p.state !== "pending") return refuse(`approval ${a.approvalId} is not pending (${p.state})`);
+  if (Date.parse(a.decidedAt) < Date.parse(p.createdAt)) return refuse(`approval ${a.approvalId} says it was decided before it was requested (${a.decidedAt} < ${p.createdAt})`);
   if (o.requirePasskey.includes(p.type)) {
     const w = a.webauthn;
     if (!w) return refuse(`route ${p.type} requires a passkey assertion and there is none`);
@@ -221,6 +246,7 @@ export async function acceptApproval(x: unknown, o: AcceptOptions): Promise<Acce
       problem = `bad assertion encoding: ${e instanceof Error ? e.message : String(e)}`;
     }
     if (problem) return refuse(`passkey assertion refused: ${problem}`);
+    return { ok: true, approval: a, label: k.email ?? k.name ?? k.userId ?? `passkey_${k.credentialId.slice(0, 16)}` };
   }
   return { ok: true, approval: a };
 }

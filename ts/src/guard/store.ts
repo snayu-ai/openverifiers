@@ -9,7 +9,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DecisionResult, Mode } from "./decide.ts";
 import type { ApprovalState, GuardRequest } from "./derive.ts";
-import type { LinkDecision, LinkItem, SignedApproval } from "./link-protocol.ts";
+import type { ApprovalStateItem, LinkDecision, LinkItem, SignedApproval } from "./link-protocol.ts";
+
+export type OutboxKind = "decision" | "approval-state";
 import type { Receipt } from "./receipt.ts";
 import { sha256Hex } from "./util.ts";
 
@@ -98,14 +100,19 @@ export class Store {
     for (const [name, type] of DECISION_COLUMNS) if (!have.has(name)) this.db.exec(`ALTER TABLE decisions ADD COLUMN ${name} ${type}`);
     const apr = new Set((this.db.query("PRAGMA table_info(approvals)").all() as Raw[]).map((r) => String(r.name)));
     if (!apr.has("signed")) this.db.exec("ALTER TABLE approvals ADD COLUMN signed TEXT");
+    const ob = new Set((this.db.query("PRAGMA table_info(outbox)").all() as Raw[]).map((r) => String(r.name)));
+    if (!ob.has("kind")) this.db.exec("ALTER TABLE outbox ADD COLUMN kind TEXT NOT NULL DEFAULT 'decision'");
   }
 
   /** When true, record() also queues each decision for the link to Snayu Cloud. */
   outbox = false;
 
-  /** Queued link items, oldest first, after `afterId`, up to `limit` items and about `maxBytes`. */
-  outboxBatch(afterId: number, limit = 100, maxBytes = 4_000_000): { id: number; localId: string; body: string }[] {
-    const rows = this.db.query("SELECT id, local_id, body FROM outbox WHERE id > ? ORDER BY id LIMIT ?").all(afterId, limit) as Raw[];
+  /**
+   * Queued link items of one kind ("decision" for /decisions, "approval-state" for
+   * /approval-states), oldest first, after `afterId`, up to `limit` items and about `maxBytes`.
+   */
+  outboxBatch(afterId: number, limit = 100, maxBytes = 4_000_000, kind: OutboxKind = "decision"): { id: number; localId: string; body: string }[] {
+    const rows = this.db.query("SELECT id, local_id, body FROM outbox WHERE id > ? AND kind = ? ORDER BY id LIMIT ?").all(afterId, kind, limit) as Raw[];
     const out: { id: number; localId: string; body: string }[] = [];
     let bytes = 0;
     for (const r of rows) {
@@ -117,10 +124,10 @@ export class Store {
     return out;
   }
 
-  outboxDelete(localIds: readonly string[]): void {
-    const q = this.db.query("DELETE FROM outbox WHERE local_id = ?");
+  outboxDelete(localIds: readonly string[], kind: OutboxKind = "decision"): void {
+    const q = this.db.query("DELETE FROM outbox WHERE local_id = ? AND kind = ?");
     this.db.transaction(() => {
-      for (const id of localIds) q.run(id);
+      for (const id of localIds) q.run(id, kind);
     })();
   }
 
@@ -277,9 +284,17 @@ export class Store {
    * a second call (concurrent or later) changes nothing.
    */
   decideApproval(id: string, approve: boolean, approver: string, now = new Date(), signed?: SignedApproval): { row: ApprovalRow | null; changed: boolean } {
-    const r = this.db
-      .query("UPDATE approvals SET state = ?, approver = ?, decided_at = ?, signed = ? WHERE id = ? AND state = 'pending'")
-      .run(approve ? "approved" : "denied", approver, now.toISOString(), signed ? JSON.stringify(signed) : null, id);
-    return { row: this.approval(id), changed: r.changes === 1 };
+    return this.db.transaction(() => {
+      const r = this.db
+        .query("UPDATE approvals SET state = ?, approver = ?, decided_at = ?, signed = ? WHERE id = ? AND state = 'pending'")
+        .run(approve ? "approved" : "denied", approver, now.toISOString(), signed ? JSON.stringify(signed) : null, id);
+      const row = this.approval(id);
+      // decided here, not in the cloud: tell the cloud so it closes the approval (CONTRACT 8.15)
+      if (r.changes === 1 && !signed && this.outbox && row) {
+        const item: ApprovalStateItem = { approvalId: row.id, action: row.action, state: approve ? "approved" : "denied", decidedAt: row.decidedAt!, approver, source: "local" };
+        this.db.query("INSERT INTO outbox (local_id, body, created_at, kind) VALUES (?, ?, ?, 'approval-state')").run(row.id, JSON.stringify(item), row.decidedAt!);
+      }
+      return { row, changed: r.changes === 1 };
+    })();
   }
 }

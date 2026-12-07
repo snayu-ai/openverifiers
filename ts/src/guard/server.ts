@@ -179,7 +179,10 @@ export function handler(guard: Guard, tokens: Tokens) {
         if (!isRecord(body) || typeof body.approve !== "boolean" || typeof body.approver !== "string" || !NAME.test(body.approver)) {
           return error(400, 'body must be { "approve": true|false, "approver": "name" } (name: letters, digits, _ . @ -)');
         }
-        if (!guard.store.approval(apr[1]!)) return error(404, "no such approval");
+        const pending = guard.store.approval(apr[1]!);
+        if (!pending) return error(404, "no such approval");
+        // CONTRACT 8.11: on a passkey route only a passkey approval through Snayu Cloud counts
+        if (guard.config.link?.requirePasskey.includes(pending.request.type)) return error(403, `route ${pending.request.type} requires a passkey approval in Snayu Cloud; the approver token cannot approve or deny it`);
         const { row, changed } = guard.store.decideApproval(apr[1]!, body.approve, body.approver);
         return changed ? json({ approval: row }) : json({ error: `already ${row!.state}`, approval: row }, 409);
       }

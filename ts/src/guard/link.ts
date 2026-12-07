@@ -15,13 +15,24 @@
 import { readFileSync } from "node:fs";
 import { type Bundle, bundleHash, verifyBundle } from "./bundle.ts";
 import { parseRoutes, type LinkConfig } from "./config.ts";
-import { type Guard, STATE } from "./guard.ts";
+import { type Guard, newerBundle, STATE } from "./guard.ts";
 import { acceptApproval, type ApproverKey, type HelloAnswer, type HelloRequest, parseApproverKeys, type SignedApproval } from "./link-protocol.ts";
 import { keyId } from "./sign.ts";
 import { isRecord } from "./util.ts";
 
 export const GUARD_VERSION = "0.0.1";
 export const MAX_BACKOFF_MS = 300_000;
+/** Link answers are read up to this many bytes (CONTRACT 8.6). */
+export const MAX_ANSWER_BYTES = 5 * 1024 * 1024;
+/** Revocations taken from one answer, and kept in all (CONTRACT 8.6). */
+export const MAX_REVOCATIONS_PER_ANSWER = 1000;
+export const MAX_REVOCATIONS = 10_000;
+
+/** A value from the cloud, safe to log: JSON-escaped (no raw newlines or control characters) and truncated (CONTRACT 8.10). */
+export function clean(v: unknown, max = 200): string {
+  const s = JSON.stringify(typeof v === "string" ? v : String(v));
+  return s.length > max ? `${s.slice(0, max)}…(${s.length} chars)` : s;
+}
 const HASH = /^sha256:[0-9a-f]{64}$/;
 
 export interface LinkOptions {
@@ -69,12 +80,18 @@ export interface LinkStatus {
 
 class LinkError extends Error {}
 
-/** The approver label recorded with an approval from the cloud (a symbol in `approved(A, P)`). */
-export function approverLabel(a: SignedApproval): string {
+/**
+ * The approver label recorded with an approval from the cloud (a symbol in `approved(A, P)`).
+ * On a passkey route `fromKeysFile` is the keys-file entry's `email ?? name ?? userId` and wins
+ * over what the cloud says (CONTRACT 8.5).
+ */
+export function approverLabel(a: SignedApproval, fromKeysFile?: string): string {
   const ok = (s: string) => /^[A-Za-z0-9_.@-]{1,100}$/.test(s);
+  const safe = (s: string) => s.replace(/[^A-Za-z0-9_.@-]/g, "_").slice(0, 90);
+  if (fromKeysFile !== undefined) return ok(fromKeysFile) ? fromKeysFile : `passkey_${safe(fromKeysFile)}`;
   if (ok(a.approver.email)) return a.approver.email;
   if (ok(a.approver.id)) return a.approver.id;
-  return `cloud_${a.approver.id.replace(/[^A-Za-z0-9_.@-]/g, "_").slice(0, 90)}`;
+  return `cloud_${safe(a.approver.id)}`;
 }
 
 export class Link {
@@ -112,7 +129,7 @@ export class Link {
     this.status = {
       enabled: true, url: this.cfg.url, connected: false, guardId: null, projectId: null, lastOkAt: null, lastError: null, lastErrorAt: null,
       failures: 0, nextAttemptAt: null, outbox: guard.store.outboxCount(), approvalKeyMismatch: false,
-      remoteModes: this.cfg.remoteModes, remoteBundles: this.cfg.remoteBundles, refused: [],
+      remoteModes: this.cfg.remoteModes, remoteBundles: this.cfg.remoteBundles, refused: [...guard.startupRefusals],
       rejected: guard.store.getState<number>(STATE.rejected) ?? 0,
     };
     guard.linkStatus = () => ({ ...this.status, outbox: guard.store.outboxCount() });
@@ -184,6 +201,7 @@ export class Link {
     try {
       if (!this.helloDone) await this.hello();
       await this.flush();
+      await this.flushApprovalStates();
       await this.pollApprovals();
       if (this.cfg.remoteModes) await this.pollRoutes();
       if (this.cfg.remoteBundles) await this.pollBundle();
@@ -218,7 +236,9 @@ export class Link {
       throw new LinkError(`${method} ${path}: ${e instanceof Error ? e.message : String(e)}`);
     }
     if (res.status === 204) return { status: 204, data: null };
-    const text = await res.text();
+    const text = await readCapped(res, MAX_ANSWER_BYTES).catch((e) => {
+      throw new LinkError(`${method} ${path}: ${e instanceof Error ? e.message : String(e)}`);
+    });
     if (!res.ok) throw new LinkError(`${method} ${path}: HTTP ${res.status}${res.status === 401 ? " (link token wrong or revoked)" : ""}: ${text.slice(0, 200)}`);
     try {
       return { status: res.status, data: JSON.parse(text) };
@@ -227,10 +247,14 @@ export class Link {
     }
   }
 
+  /**
+   * Record and log a refusal. `id` and `reason` may hold cloud text: truncated in the status
+   * (served as JSON, shown with textContent), JSON-escaped and truncated in the log.
+   */
   private refuse(what: string, id: string, reason: string, verb = "refused"): void {
-    this.status.refused.push({ what, id, reason, at: new Date().toISOString() });
+    this.status.refused.push({ what, id: id.slice(0, 120), reason: reason.slice(0, 400), at: new Date().toISOString() });
     if (this.status.refused.length > 20) this.status.refused.shift();
-    this.log(`${verb} ${what} ${id}: ${reason}`);
+    this.log(`${verb} ${what} ${clean(id, 120)}: ${clean(reason, 400)}`);
   }
 
   async hello(): Promise<HelloAnswer> {
@@ -243,6 +267,7 @@ export class Link {
       bundle: m ? { name: m.name, version: m.version, policyHash: m.policyHash } : null,
       adapters: [...new Set(Object.values(g.config.adapters).flatMap((calls) => calls.map((c) => c.adapter)))].sort(),
       routes: g.routes(),
+      capabilities: { remoteModes: this.cfg.remoteModes, remoteBundles: this.cfg.remoteBundles, requirePasskey: [...this.cfg.requirePasskey] },
     };
     const { data } = await this.call("POST", "/hello", req);
     if (!isRecord(data) || typeof data.guardId !== "string" || typeof data.projectId !== "string") throw new LinkError("hello: the answer lacks guardId or projectId");
@@ -285,6 +310,21 @@ export class Link {
     }
   }
 
+  /**
+   * Report approvals decided locally (with the approver token) so the cloud closes them
+   * (CONTRACT 8.15). Queued in the outbox when decided; deleted when the cloud answers 2xx.
+   */
+  async flushApprovalStates(): Promise<number> {
+    let sent = 0;
+    for (;;) {
+      const batch = this.guard.store.outboxBatch(0, 100, 4_000_000, "approval-state");
+      if (!batch.length) return sent;
+      await this.call("POST", "/approval-states", { items: batch.map((b) => JSON.parse(b.body)) });
+      this.guard.store.outboxDelete(batch.map((b) => b.localId), "approval-state");
+      sent += batch.length;
+    }
+  }
+
   private approverKeys(): ApproverKey[] {
     if (!this.cfg.approverKeysFile) throw new Error("no approverKeysFile in the config");
     return parseApproverKeys(JSON.parse(readFileSync(this.cfg.approverKeysFile, "utf8")));
@@ -302,9 +342,10 @@ export class Link {
         const id = isRecord(item) && typeof item.approvalId === "string" ? item.approvalId : "?";
         const r = await acceptApproval(item, {
           cloudApprovalKey: this.cfg.cloudApprovalKey,
+          guardKeyId: this.guard.key.keyId,
           pending: (aid) => {
             const row = store.approval(aid);
-            return row ? { action: row.action, state: row.state, type: row.request.type } : null;
+            return row ? { action: row.action, state: row.state, type: row.request.type, createdAt: row.createdAt } : null;
           },
           requirePasskey: this.cfg.requirePasskey,
           approverKeys: () => this.approverKeys(),
@@ -316,7 +357,7 @@ export class Link {
           continue;
         }
         const a = r.approval;
-        const { changed, row } = store.decideApproval(a.approvalId, a.approve, approverLabel(a), new Date(a.decidedAt), a);
+        const { changed, row } = store.decideApproval(a.approvalId, a.approve, approverLabel(a, r.label), new Date(a.decidedAt), a);
         if (changed) out.applied.push(a.approvalId);
         else {
           this.refuse("approval", id, `already ${row?.state}`);
@@ -356,10 +397,16 @@ export class Link {
       this.refuse("bundle", name, check.problems.join("; "));
       return false;
     }
-    if (bundleHash(b as Bundle) === bundleHash(this.guard.bundle)) return false;
-    this.guard.bundle = b as Bundle;
-    this.guard.store.setState(STATE.bundle, b);
-    this.log(`now using bundle ${name} from the cloud (${(b as Bundle).manifest.policyHash})`);
+    const bundle = b as Bundle;
+    if (bundleHash(bundle) === bundleHash(this.guard.bundle)) return false;
+    // no rollback (CONTRACT 8.1): an older bundle, even validly signed, could be a looser policy
+    if (!newerBundle(bundle, this.guard.bundle)) {
+      this.refuse("bundle", name, `not newer than the bundle in use (issued ${bundle.manifest.issuedAt}, in use ${this.guard.bundle.manifest.issuedAt}): refused as a rollback`);
+      return false;
+    }
+    this.guard.bundle = bundle;
+    this.guard.store.setState(STATE.bundle, bundle);
+    this.log(`now using bundle ${clean(name)} from the cloud (${bundle.manifest.policyHash})`);
     return true;
   }
 
@@ -367,15 +414,47 @@ export class Link {
   async pollRevocations(): Promise<void> {
     const { data } = await this.call("GET", "/revocations");
     if (!isRecord(data) || !Array.isArray(data.policyHashes)) throw new LinkError("revocations: the answer lacks policyHashes");
-    const add = data.policyHashes.filter((h): h is string => typeof h === "string" && HASH.test(h) && !this.guard.revoked.includes(h));
-    if (!add.length) return;
-    this.guard.revoked = [...this.guard.revoked, ...add];
+    const given = data.policyHashes.filter((h): h is string => typeof h === "string" && HASH.test(h));
+    if (given.length > MAX_REVOCATIONS_PER_ANSWER) this.refuse("revocations", "-", `${data.policyHashes.length} in one answer; only the first ${MAX_REVOCATIONS_PER_ANSWER} are taken`);
+    const { added, dropped } = this.guard.addRevocations(given.slice(0, MAX_REVOCATIONS_PER_ANSWER), MAX_REVOCATIONS);
+    if (dropped) this.refuse("revocations", "-", `${dropped} not kept: Guard keeps at most ${MAX_REVOCATIONS} revocations`);
+    if (!added.length) return;
     this.guard.store.setState(STATE.revocations, this.guard.revoked);
-    this.log(`revoked by the cloud: ${add.join(", ")}`);
+    this.log(`revoked by the cloud: ${added.length > 5 ? `${added.slice(0, 5).join(", ")} and ${added.length - 5} more` : added.join(", ")}`);
   }
 
   async health(): Promise<void> {
     await this.call("POST", "/health", { adapters: [...this.guard.adapterHealth.values()] });
     this.lastHealth = Date.now();
   }
+}
+
+/** Read a response body as text, refusing more than `max` bytes (without reading the rest). */
+export async function readCapped(res: Response, max: number): Promise<string> {
+  const len = Number(res.headers.get("content-length") ?? "0");
+  if (len > max) {
+    await res.body?.cancel();
+    throw new Error(`answer larger than ${max / 1024 / 1024} MB`);
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw new Error(`answer larger than ${max / 1024 / 1024} MB`);
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.byteLength;
+  }
+  return new TextDecoder().decode(all);
 }

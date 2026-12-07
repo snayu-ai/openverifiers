@@ -151,7 +151,9 @@ Answer:
 status) and `GET /` (the console).
 
 Two credentials: the agent token may check and read; only the approver token may approve or deny
-(the agent token gets 403), and only it may override a decision. Otherwise an agent could approve
+(the agent token gets 403), and only it may override a decision. On a route listed in
+`link.requirePasskey` the approver token cannot approve or deny either (403): only a passkey
+approval through Snayu Cloud counts (`docs/LINK.md`). Otherwise an agent could approve
 its own held request (threat model R1).
 The `approver` name is a label, not an identity, until the hosted version adds per-person sign-in.
 

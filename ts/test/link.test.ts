@@ -121,7 +121,7 @@ const APPROVER = { id: "u_maria", name: "Maria", email: "maria@example.com" };
 
 async function signedApproval(approvalId: string, action: string, opts: { approve?: boolean; key?: KeyPair; keyIdOf?: KeyPair; reason?: string | null } = {}): Promise<SignedApproval> {
   const key = opts.key ?? cloudKey;
-  const fields = { approvalId, action, approve: opts.approve ?? true, approver: APPROVER, reason: opts.reason ?? "ok by finance", decidedAt: new Date().toISOString(), keyId: (opts.keyIdOf ?? key).keyId };
+  const fields = { approvalId, action, approve: opts.approve ?? true, approver: APPROVER, reason: opts.reason ?? "ok by finance", decidedAt: new Date().toISOString(), keyId: (opts.keyIdOf ?? key).keyId, guardKeyId: lastGuardKeyId };
   return { ...fields, signature: await sign(key.privateKey, approvalMessage(fields)) };
 }
 
@@ -166,6 +166,8 @@ async function withPasskey(a: SignedApproval, pk: Passkey, opts: AssertOpts & { 
 }
 
 let n = 0;
+/** The key id of the Guard opened last: the cloud signs approvals for it (CONTRACT 8.2). */
+let lastGuardKeyId = "";
 async function openLinked(cloud: FakeCloud, link: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): Promise<Guard> {
   const dir = join(tmp, `g${n++}`);
   mkdirSync(dir, { recursive: true });
@@ -174,7 +176,9 @@ async function openLinked(cloud: FakeCloud, link: Record<string, unknown> = {}, 
     join(dir, "guard.config.json"),
     JSON.stringify({ bundle: "bundle.json", trustedKeys: [signer.publicKey], keyDir: "keys", db: "guard.db", timeoutMs: 2000, adapters: ADAPTERS, link: { url: cloud.url, cloudApprovalKey: cloudKey.publicKey, ...link }, ...extra }),
   );
-  return Guard.open(join(dir, "guard.config.json"), { registry: fakeRegistry() });
+  const g = await Guard.open(join(dir, "guard.config.json"), { registry: fakeRegistry() });
+  lastGuardKeyId = g.key.keyId;
+  return g;
 }
 
 const refund = (order: string, cents: number) => ({ kind: "action", type: "refund", target: order, args: { amount_cents: cents }, actor: "finance-agent-3" });

@@ -17,8 +17,9 @@ token (`slk_...`) is created per Guard in the console and shown once. Redirects 
 
 | call | when | what |
 |---|---|---|
-| `POST /hello` | at start and after every failed round | Guard key id and public key, version, the bundle in use (name, version, policyHash), adapter names, route modes. The answer names the Guard and project, the cloud's route modes, its approval key (compared with the pinned one, never used), and the poll interval (clamped to 1-300 s). |
+| `POST /hello` | at start and after every failed round | Guard key id and public key, version, the bundle in use (name, version, policyHash), adapter names, route modes, and `capabilities: { remoteModes, remoteBundles, requirePasskey }` (what this Guard will apply from the cloud). The answer names the Guard and project, the cloud's route modes, its approval key (compared with the pinned one, never used), and the poll interval (clamped to 1-300 s). |
 | `POST /decisions` | soon after each decision (200 ms), and every poll | `{ items: [{ decision: LinkDecision, receipt?, approval? }] }`, up to 100 items or about 4 MB per call. The answer is `{ accepted: localId[], rejected: [{localId, error}] }`. Accepted items leave the outbox; rejected ones leave it too, are logged and counted (`rejected` in `GET /v1/link`, kept across restarts) and are never sent again; the rest are sent again. The cloud is idempotent on `(guardId, localId)`. |
+| `POST /approval-states` | every poll, when approvals were decided locally | `{ items: [{ approvalId, action, state, decidedAt, approver, source: "local" }] }`: approvals decided with the local approver token, queued in the outbox in the same transaction, so the cloud closes them. Deleted from the outbox on any 2xx answer. |
 | `POST /health` | at most once a minute | each configured adapter's last success, last error and fact count |
 | `GET /approvals?after=CURSOR` | every poll | decided approvals, oldest first; the cursor is stored in Guard's database |
 | `GET /routes` | every poll, only if `remoteModes` | the project's route modes |
@@ -40,25 +41,35 @@ decisions queue in the outbox (it survives restarts) and go up when the cloud an
 `GET /v1/link` (agent or approver token) and the console show the state: connected or not, last
 error, next attempt, queued decisions, refused items.
 
+Every answer is read with a 5 MB cap (larger answers fail the round without being read whole).
+Strings from the cloud that reach Guard's log (ids, names, error texts) are JSON-escaped and
+truncated, so the cloud cannot forge log lines.
+
 ## 3. Trust rules (what the cloud can and cannot do)
 
 The cloud never produces an `allow` and never holds Guard's key. What it sends is checked:
 
 1. **Approvals** are applied only if all hold:
    - the approval has exactly the fields `approvalId, action, approve, approver {id, name, email},
-     reason, decidedAt, keyId, signature` (and optionally `webauthn`);
+     reason, decidedAt, keyId, guardKeyId, signature` (and optionally `webauthn`);
    - `keyId` is the key id of `link.cloudApprovalKey` and `signature` is a valid Ed25519 signature,
-     by that key, of `canonical({approvalId, action, approve, approver, reason, decidedAt, keyId})`
+     by that key, of `canonical({approvalId, action, approve, approver, reason, decidedAt, keyId, guardKeyId})`
      (canonical JSON of `src/guard/util.ts`: sorted keys, no spaces). The key is **pinned in the
      config**; the key the cloud announces in hello is only compared, and a mismatch is shown;
    - `approvalId` is **Guard's own** `apr_` id (the one sent up with the held decision; the cloud keeps
      its own ids internally), and Guard holds a **pending** approval with that id **for that action**;
+   - `guardKeyId` is **this Guard's** key id. Action and approval ids are hashes of the request, so
+     two Guards holding the same request share them; the signed `guardKeyId` keeps an approval (and
+     its passkey assertion) made for one Guard from being replayed to another;
+   - `decidedAt` is not earlier than when Guard held the action (the pending approval's `createdAt`);
    - if the request's type is listed in `link.requirePasskey`, `webauthn` is present and is a valid
      WebAuthn assertion by a passkey listed in `link.approverKeysFile` (section 4).
 
    A refused approval is logged, shown in the console and skipped (the cursor moves on). An
    accepted one decides the pending approval once (`approved` or `denied`), records the approver
-   (their email, else their id, as the name in `approved(A, P)`) and keeps the signed approval in
+   as the name in `approved(A, P)`: on a passkey route the keys-file entry of the passkey that
+   signed (`email`, else `name`, else `userId`), never the cloud's word; otherwise the approver's
+   email, else their id. It keeps the signed approval in
    the database. The next decision on that action runs with the `approved(A, P)` fact, so its
    receipt records who approved; the fact's `contentHash` is the hash of the signed approval.
 2. **Route modes** from the cloud apply only if `link.remoteModes` is true; otherwise the config's
@@ -67,10 +78,18 @@ The cloud never produces an `allow` and never holds Guard's key. What it sends i
 3. **Bundles** from the cloud are used only if `link.remoteBundles` is true **and** the bundle passes
    the same check as a local one: signed by a key in `trustedKeys`, not expired, program matching
    its policyHash, not denied. The cloud cannot sign bundles for you unless you put its key in
-   `trustedKeys`. A bundle in use survives restarts (kept in the database).
+   `trustedKeys`. **No rollback:** the bundle must also be issued strictly after the bundle in use
+   (`manifest.issuedAt`), since an older, validly signed bundle may be a looser policy. A bundle from
+   the cloud survives restarts (kept in the database) only while it is newer than the local bundle
+   file; otherwise the file wins and the stored one is listed as refused. Refused bundles are logged
+   and listed in `GET /v1/link`.
 4. **Revocations** are added to the deny list and never removed by the cloud. A revoked policy
-   makes every check `hold` until a valid bundle replaces it.
-5. The link token only authenticates Guard to the cloud. Leaked, it lets someone send decisions to
+   makes every check `hold` until a valid bundle replaces it. At most 1,000 are taken from one
+   answer and 10,000 kept in all, de-duplicated; what is over the cap is logged and listed.
+5. **Local approvals** with the approver token are refused (403) on `requirePasskey` route types:
+   there, only a passkey approval through the cloud counts. Other routes can still be approved
+   locally, and the cloud is told (`/approval-states`).
+6. The link token only authenticates Guard to the cloud. Leaked, it lets someone send decisions to
    the cloud in this Guard's name (polluting the cloud's log and report) and read what the cloud
    would send this Guard; it gives no power over Guard itself. Revoke it in the console.
 
@@ -79,7 +98,7 @@ The cloud never produces an `allow` and never holds Guard's key. What it sends i
 For route types in `requirePasskey`, an approval needs a person's passkey, not just the cloud's
 word. The challenge the approver's authenticator signs is
 
-`base64url(sha256(canonical({approvalId, action, approve, approver, reason, decidedAt, keyId})))`
+`base64url(sha256(canonical({approvalId, action, approve, approver, reason, decidedAt, keyId, guardKeyId})))`
 
 (`approvalChallenge()` in `link-protocol.ts`; the cloud imports it). `webauthn` is
 `{ credentialId, publicKey (SPKI, base64), alg (-7 ES256 or -8 EdDSA), authenticatorData,

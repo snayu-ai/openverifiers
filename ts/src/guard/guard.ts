@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 import { type AnyAdapter, defaultAdapters } from "./adapters.ts";
-import { type Bundle, type TrustOptions, verifyBundle } from "./bundle.ts";
+import { type Bundle, bundleHash, type TrustOptions, verifyBundle } from "./bundle.ts";
 import { type GuardConfig, loadConfig } from "./config.ts";
 import { decide, type DecisionResult, type Mode } from "./decide.ts";
 import { type GuardRequest, parseRequest } from "./derive.ts";
@@ -19,11 +19,22 @@ import { Store } from "./store.ts";
 /** Keys in the store's link_state table. */
 export const STATE = { routes: "remote_routes", revocations: "revocations", bundle: "remote_bundle", cursor: "approvals_cursor", rejected: "rejected_count" } as const;
 
+/** True if `a` was issued strictly after `b` (bundles only move forward: no rollback). */
+export function newerBundle(a: Bundle, b: Bundle): boolean {
+  const ta = Date.parse(a.manifest.issuedAt);
+  const tb = Date.parse(b.manifest.issuedAt);
+  return !Number.isNaN(ta) && (Number.isNaN(tb) || ta > tb);
+}
+
 export class Guard {
   /** Route modes from the cloud (used only when link.remoteModes is true). */
   remoteRoutes: Record<string, Mode> = {};
-  /** Policy hashes revoked by the cloud: always added to the deny list. */
+  /** Policy hashes revoked by the cloud: always added to the deny list (see addRevocations). */
   revoked: string[] = [];
+  private revokedSet = new Set<string>();
+  private trustCache: { n: number; trust: TrustOptions } | null = null;
+  /** Things refused while opening (a stored cloud bundle that lost to the local file); the link lists them. */
+  startupRefusals: { what: string; id: string; reason: string; at: string }[] = [];
   /** Per adapter: its last success and failure. */
   readonly adapterHealth = new Map<string, AdapterHealth>();
   /** Called after each decision is recorded (the link uses it to send soon). */
@@ -48,17 +59,42 @@ export class Guard {
     const guard = new Guard(config, bundle, key, new Store(config.db), registry);
     if (config.link) {
       guard.store.outbox = true;
-      guard.revoked = guard.store.getState<string[]>(STATE.revocations) ?? [];
+      guard.addRevocations(guard.store.getState<string[]>(STATE.revocations) ?? [], Number.POSITIVE_INFINITY);
       guard.remoteRoutes = guard.store.getState<Record<string, Mode>>(STATE.routes) ?? {};
       const remote = config.link.remoteBundles ? guard.store.getState<Bundle>(STATE.bundle) : null;
-      if (remote && (await verifyBundle(remote, guard.trust())).ok) guard.bundle = remote;
+      // a stored cloud bundle wins only if valid and newer than the local file (no rollback, CONTRACT 8.1)
+      if (remote && (await verifyBundle(remote, guard.trust())).ok) {
+        if (newerBundle(remote, bundle)) guard.bundle = remote;
+        else if (bundleHash(remote) !== bundleHash(bundle)) {
+          const m = remote.manifest;
+          guard.startupRefusals.push({ what: "bundle", id: `${m.name} ${m.version}`.slice(0, 120), reason: `stored cloud bundle issued ${m.issuedAt} is not newer than the local bundle file (issued ${bundle.manifest.issuedAt}): the local file is used`, at: new Date().toISOString() });
+        }
+      }
     }
     return guard;
   }
 
   /** The keys that may sign bundles, and the deny list (the config's plus the cloud's revocations). */
   trust(): TrustOptions {
-    return { trustedKeys: this.config.trustedKeys, deny: [...this.config.deny, ...this.revoked] };
+    if (this.trustCache?.n !== this.revoked.length) this.trustCache = { n: this.revoked.length, trust: { trustedKeys: this.config.trustedKeys, deny: [...this.config.deny, ...this.revoked] } };
+    return this.trustCache.trust;
+  }
+
+  /** Add revoked policy hashes (de-duplicated), keeping at most `max` in all. Returns what was added and how many were dropped. */
+  addRevocations(hashes: readonly string[], max: number): { added: string[]; dropped: number } {
+    const added: string[] = [];
+    let dropped = 0;
+    for (const h of hashes) {
+      if (this.revokedSet.has(h)) continue;
+      if (this.revokedSet.size >= max) {
+        dropped++;
+        continue;
+      }
+      this.revokedSet.add(h);
+      added.push(h);
+    }
+    if (added.length) this.revoked = [...this.revoked, ...added];
+    return { added, dropped };
   }
 
   /** Problems with the bundle now (empty if valid). Every check re-verifies it anyway. */
