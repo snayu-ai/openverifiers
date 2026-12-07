@@ -291,6 +291,55 @@ describe("pilot report", () => {
     expect(text).toContain("counted by Snayu Cloud only");
   });
 
+  test("holds resolved: same counts as the per-hold scan on a generated set, and 200k rows sharing one action run in seconds", () => {
+    let seed = 42;
+    const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    const base = Date.parse("2026-12-01T00:00:00Z");
+    const gen = (n: number, actions: number): ReportDecisionRow[] =>
+      Array.from({ length: n }, (_, i) => {
+        const w = ["allow", "hold", "block"][rnd(3)]!;
+        const at = rnd(500) === 0 ? "not a date" : new Date(base + rnd(10 * 86_400_000)).toISOString();
+        return { id: i, at, action: `a_${rnd(actions)}`, kind: "action", type: ["refund", "deploy"][rnd(2)]!, mode: rnd(2) ? "shadow" : "enforce", decision: w, wouldBe: w, ms: rnd(100) };
+      });
+    const input = (decisions: ReportDecisionRow[]) => ({
+      from: "2026-12-02T00:00:00Z",
+      to: "2026-12-09T00:00:00Z",
+      generatedAt: "2026-12-09T00:00:00Z",
+      decisions,
+      overrides: decisions.filter((x) => Number(x.id) % 97 === 0).map((x) => ({ decisionId: x.id })),
+      approvals: [{ action: "a_1", state: "approved", createdAt: "2026-12-03T00:00:00Z", decidedAt: "2026-12-03T00:01:00Z" }],
+    });
+
+    // Reference: the definition, scanned per hold (quadratic, so on a smaller set).
+    const decisions = gen(30_000, 300);
+    const r = buildReport(input(decisions));
+    const from = Date.parse("2026-12-02T00:00:00Z");
+    const to = Date.parse("2026-12-09T00:00:00Z");
+    const want = new Map<string, number>();
+    for (const x of decisions) {
+      const t = Date.parse(x.at);
+      if (x.wouldBe !== "hold" || !(t >= from && t < to)) continue;
+      const ok = x.action === "a_1" || decisions.some((y) => y.wouldBe === "allow" && y.action === x.action && Date.parse(y.at) > t);
+      if (ok) want.set(`${x.type}/${x.mode}`, (want.get(`${x.type}/${x.mode}`) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(r.rows.map((x) => [`${x.type}/${x.mode}`, x.holdsResolved]))).toEqual(Object.fromEntries([...want].sort()));
+    expect(r.totals.holdsResolved).toBe([...want.values()].reduce((a, b) => a + b, 0));
+    expect(r.totals.holdsResolved).toBeGreaterThan(0);
+    expect(r.totals.holdsResolved).toBeLessThan(r.totals.holds);
+
+    // The slow case before: one action, every allow earlier than every hold (each hold scanned
+    // all allows; about 2 minutes for 200k rows).
+    const big = Array.from({ length: 200_000 }, (_, i): ReportDecisionRow => {
+      const w = i < 100_000 ? "allow" : "hold";
+      return { id: i, at: new Date(from + i * 1000).toISOString(), action: "a_9", kind: "action", type: "refund", mode: "enforce", decision: w, wouldBe: w, ms: 1 };
+    });
+    const t0 = performance.now();
+    const rb = buildReport(input(big));
+    const took = performance.now() - t0;
+    expect(rb.totals).toMatchObject({ decisions: 200_000, allow: 100_000, holds: 100_000, holdsResolved: 0 });
+    expect(took).toBeLessThan(3000);
+  });
+
   test("percentile is nearest-rank", () => {
     expect(percentile([], 0.5)).toBeNull();
     expect(percentile([5], 0.95)).toBe(5);

@@ -137,10 +137,15 @@ export function buildReport(input: ReportInput): Report {
   const time = (s: string) => Date.parse(s);
   const inWindow = input.decisions.filter((d) => time(d.at) >= from && time(d.at) < to);
   const overridden = new Set(input.overrides.map((o) => String(o.decisionId)));
-  const allowAt = new Map<string, number[]>();
-  for (const d of input.decisions) if (d.wouldBe === "allow") allowAt.set(d.action, [...(allowAt.get(d.action) ?? []), time(d.at)]);
+  // A hold is resolved when its action was approved or allowed at some later time, so only the
+  // latest allow per action matters (one pass; unparsable times never count as later).
+  const lastAllow = new Map<string, number>();
+  for (const d of input.decisions) {
+    const t = time(d.at);
+    if (d.wouldBe === "allow" && t > (lastAllow.get(d.action) ?? -Infinity)) lastAllow.set(d.action, t);
+  }
   const approved = new Set(input.approvals.filter((a) => a.state === "approved").map((a) => a.action));
-  const resolved = (d: ReportDecisionRow) => approved.has(d.action) || (allowAt.get(d.action) ?? []).some((t) => t > time(d.at));
+  const resolved = (d: ReportDecisionRow) => approved.has(d.action) || (lastAllow.get(d.action) ?? -Infinity) > time(d.at);
 
   const rows = new Map<string, ReportRow>();
   const totals = empty();
