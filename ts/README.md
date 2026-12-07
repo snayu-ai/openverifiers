@@ -183,3 +183,12 @@ with its facts, sources, replay and answer graph. The demo
 bundle was signed by a throwaway key and expires on 2027-01-04; rebuild it with the two commands
 above and put the new public key in `trustedKeys`. `bun test test/guard.test.ts` runs the
 decision tables, bundle and receipt checks, the HTTP API and the latency measurement.
+
+For a pilot: `"routes": { "refund": "shadow" }` makes Guard answer allow on that route and record
+what it would have decided (the receipt says `mode: "shadow"`); `POST /v1/decisions/:id/override`
+(approver token, or "Mark wrong" in the console) counts a false block; and
+`bun src/cli.ts guard report --config guard.config.json --since 7d` prints the weekly measures
+(`--json` for the shape Snayu Cloud uses). A `link` block connects Guard to Snayu Cloud, outbound
+only ([docs/LINK.md](docs/LINK.md)). `Dockerfile.guard` runs `guard serve` without Python.
+Receipts verify in a browser through `openverifiers/verify` (`src/verify.ts`).
+`bun test test/pilot.test.ts test/link.test.ts test/verify.test.ts` runs these.

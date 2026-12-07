@@ -18,6 +18,13 @@ Guard itself runs separately (`ovb guard serve --config guard.config.json`); see
 Both hooks fail closed: if Guard cannot be reached the Stop hook blocks with
 "Guard unreachable: cannot confirm the task is done" and the PreToolUse hook denies the listed tool.
 
+**Shadow mode.** If Guard's config puts a route in shadow mode (`"routes": { "done": "shadow" }` or
+`"tool_bash": "shadow"`; see `ts/GUARD.md` section 9), Guard answers `allow` for it and only
+records what it would have decided, so these hooks let Claude stop or run the tool as if Guard were
+not there. Use it for a pilot's first week: the local console and `ovb guard report` show the
+would-be blocks and holds, and a person can mark any of them wrong ("Mark wrong") to count false
+blocks before you switch the route to `enforce`. Guard being unreachable still fails closed.
+
 ## Install
 
 1. Start Guard and export its token where Claude Code runs: `export SNAYU_GUARD_TOKEN=...`.

@@ -99,13 +99,20 @@ First adapters and the exact facts they emit (policies depend on these names; `c
   "adapters": {
     "refund": [ { "adapter": "stripe", "input": { "order": "${target}", "fixture": "stripe.json" } },
                 { "adapter": "ledger", "input": { "order": "${target}", "file": "ledger.csv" } } ],
-    "done":   [ { "adapter": "tests",  "input": { "repo": ".", "rev": "${args.commit}", "command": ["bun", "test"] } } ] } }
+    "done":   [ { "adapter": "tests",  "input": { "repo": ".", "rev": "${args.commit}", "command": ["bun", "test"] } } ] },
+  "routes": { "refund": "enforce", "tool_bash": "shadow" },
+  "link": { "url": "https://cloud.snayu.ai", "tokenEnv": "SNAYU_LINK_TOKEN", "cloudApprovalKey": "<base64>",
+            "remoteModes": false, "remoteBundles": false, "requirePasskey": ["refund"], "approverKeysFile": "approver-keys.json" } }
 ```
 
 Keys under `adapters` are request types; `${target}` and `${args.NAME}` are filled from the request.
 Relative paths are relative to the config file. `ovb guard serve --config guard.config.json [--port N]`
 refuses to start if either token variable is unset or both hold the same value; with `--port 0` it prints
-`listening http://127.0.0.1:PORT` on its first line of output.
+`listening http://127.0.0.1:PORT` on its first line of output. `routes` and `link` are optional
+(section 9 and `docs/LINK.md`); with a `link`, `serve` also refuses to start if the link token
+variable is unset or equals another token. `--host 0.0.0.0` is for a container only
+(`Dockerfile.guard`): publish the port on the host's loopback, since Guard still answers only
+requests whose Host is `127.0.0.1`, `localhost` or `[::1]`.
 
 ## 4. HTTP API (Bun.serve, `127.0.0.1:7341` by default, bearer token required)
 
@@ -130,16 +137,21 @@ Answer:
   "missing": ["tests_passed(c_a1b2c3)"],
   "approvalId": "apr_...",                // when held for approval
   "receipt": { ... },                     // section 5
-  "validUntil": "2026-12-05T10:01:00Z"
+  "validUntil": "2026-12-05T10:01:00Z",
+  "mode": "enforce" | "shadow",           // the route's mode (section 9)
+  "shadow": { "decision": "block", "reasons": [...], "missing": [...] }   // shadow mode only
 }
 ```
 
 `A` is `a_<first 16 hex of sha256(canonical request)>`. Also: `POST /v1/approvals/:id`
 (`{ "approve": true, "approver": "maria" }`), `GET /v1/approvals?state=pending`,
-`GET /v1/receipts/:id`, `GET /v1/decisions?limit=50`, `GET /v1/health`, and `GET /` (the console).
+`GET /v1/receipts/:id`, `GET /v1/decisions?limit=50`, `POST /v1/decisions/:id/override`
+(`{ "reason": "...", "by": "maria" }`, section 9), `GET /v1/health`, `GET /v1/link` (the link's
+status) and `GET /` (the console).
 
 Two credentials: the agent token may check and read; only the approver token may approve or deny
-(the agent token gets 403). Otherwise an agent could approve its own held request (threat model R1).
+(the agent token gets 403), and only it may override a decision. Otherwise an agent could approve
+its own held request (threat model R1).
 The `approver` name is a label, not an identity, until the hosted version adds per-person sign-in.
 
 Guard does not execute actions in v0: it needs no write credentials. The caller executes with
@@ -152,11 +164,14 @@ execution and compare their hashes.
 `policyHash` (SHA-256 of the canonical program JSON), `compiledBy`, `issuedAt`, `expiresAt`
 (default 7 days) and `keyId`. The signature is Ed25519 (WebCrypto) over the canonical manifest.
 Guard refuses a bundle that is expired, badly signed or whose program does not match `policyHash`.
-Revocation in v0: a local deny list of bundle hashes; the hosted version will push it.
+Revocation: a local deny list of bundle or policy hashes (`deny`), to which the link adds the policy
+hashes Snayu Cloud revokes (`docs/LINK.md`).
 
 **Receipt**: `{ v: 1, id, issuedAt, guardKeyId, bundle: {name, version, policyHash}, request,
-requestHash, facts, decision, verdict, reasons, missing, trace, signature }`. `trace` is the
-kernel trace the checker accepted, so anyone with the bundle can replay it.
+requestHash, facts, decision, verdict, reasons, missing, trace, signature }`, plus `mode: "shadow"`
+when the route ran in shadow mode (section 9; absent in enforce mode, so receipts made before
+modes verify unchanged). `trace` is the kernel trace the checker accepted, so anyone with the
+bundle can replay it.
 
 `ovb receipt verify receipt.json --bundle bundle.json [--key guard.pub]` checks the signature,
 rebuilds the program from the bundle and the receipt's facts, re-runs the checker on the trace,
@@ -164,6 +179,12 @@ re-derives the decision, and prints exactly what this proves:
 
 > Given these facts, which Guard key K attested were read from these sources with these hashes,
 > policy P version V gives decision D. It does not prove the facts were true at the source.
+
+A shadow receipt's statement adds: "The route ran in shadow mode: Guard told the agent allow and
+did not enforce this decision." Verification runs in a browser too: `openverifiers/verify`
+(`src/verify.ts`) exports `verifyReceipt`, `verifyBundle` (signature and policyHash, not expiry),
+`statement` and the types, with no Node or Bun API in its import graph (pure SHA-256, WebCrypto
+Ed25519).
 
 ## 6. Doors in
 
@@ -173,9 +194,11 @@ HTTP API (above), a thin TypeScript SDK (`check`, `approve`, `guarded(fn)`), an 
 
 ## 7. Storage and console
 
-`bun:sqlite` at `.snayu/guard.db`: decisions, receipts, approvals. The console at `GET /` lists
-decisions, pending approvals with approve and deny buttons, and each receipt with its answer graph
-(`src/graph/`). This local console stands in for the hosted product in demos.
+`bun:sqlite` at `.snayu/guard.db`: decisions (with mode and the real decision), receipts, approvals,
+overrides, and for the link an outbox and its state. The console at `GET /` lists decisions with
+their mode (and, in shadow, the would-be decision) and a "Mark wrong" button (an override), pending
+approvals with approve and deny buttons, the link's status, and each receipt with its answer graph
+(`src/graph/`). Snayu Cloud is the hosted console (`docs/LINK.md`).
 
 ## 8. Strongest objection, and the answer for v0
 
@@ -184,3 +207,32 @@ tests run in a clean checkout of the exact commit; agent-supplied facts are rena
 What stays open: an agent with write access to the source system (it edits the ledger, or pushes a
 test that always passes). The threat model must list these, and the console must show the source of
 every fact.
+
+## 9. Pilot: shadow mode, overrides, report (snayu-cloud CONTRACT section 3)
+
+**Shadow mode, per route.** `routes: { "<type>": "shadow" | "enforce" }` (default enforce; with
+`link.remoteModes`, the cloud's modes win). In shadow, Guard decides as usual and records the real
+decision, but answers the agent `decision: "allow"` with `shadow: { decision, reasons, missing }`;
+`reasons` and `missing` are empty and no approval is requested. The receipt is signed with
+`mode: "shadow"` and the **real** decision, so it can never serve as evidence of an allow it did not
+give. A fail-closed hold (invalid bundle, adapter error, Guard error) is also only recorded in shadow
+mode: shadow means the customer chose not to enforce that route yet.
+
+**Overrides.** `POST /v1/decisions/:id/override { reason, by }`, approver token only: a person marks
+a block or hold (or a shadow would-be block or hold) as wrong. Once per decision (409 after);
+an allow cannot be overridden (409). It is a measure, a false block; it does not release the action.
+
+**Report.** `ovb guard report --config F [--since 7d|24h|30m|ISO] [--json]` prints, from Guard's
+store, the measures of the pilot offer (`snayu-hq/business/04-pilot-offer.md` section 3): per
+route and mode, counts of allow, block, hold, would-block and would-hold; overrides and the
+false-block rate (overrides / decisions on the route); holds and holds resolved (a later real allow
+of the same action, or an approval); p50 and p95 decision ms for actions and for claims separately;
+approval wait p50 and p95; receipts verified (counted by the cloud only; `null` here). The JSON type
+and its computation are in `src/guard/report.ts` (pure; package export `openverifiers/report`), so
+the cloud's report has the same shape.
+
+**Link.** `docs/LINK.md`: decisions and receipts go up, signed approvals, route modes, bundles and
+revocations come down, all outbound from Guard and checked by Guard's own rules.
+
+**Container.** `ts/Dockerfile.guard` runs `ovb guard serve --config /config/guard.config.json`. It
+needs no Python: only compiling a policy (`ovb guard bundle`) does.

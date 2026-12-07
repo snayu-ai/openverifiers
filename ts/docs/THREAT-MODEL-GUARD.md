@@ -296,6 +296,20 @@ v0 mitigation **[contract]**, gap, test or next step.
   Pin versions; reproducible builds are later work.
 - Database file mode and the `.snayu` directory should be 0700.
 
+### R17 (medium): the link to Snayu Cloud, and shadow mode
+
+- **Threat.** A compromised cloud (or a stolen link token) tries to make Guard allow: by forging an
+  approval, replaying one for another action, pushing a bundle, or turning a route to shadow mode.
+- **Mitigation** (`docs/LINK.md`). Approvals must be signed by the cloud approval key pinned in the
+  config and match a pending approval of the same action; routes in `requirePasskey` also need a
+  WebAuthn assertion by a passkey in the customer-owned approver keys file, over a challenge that
+  binds the approval's exact fields. Bundles from the cloud need `remoteBundles` and a signature by a
+  key in `trustedKeys`. Revocations only add to the deny list. All tested against a fake cloud.
+- **Residual.** With `remoteModes` on, the cloud console can put a route in shadow mode, where Guard
+  answers allow (and records the real decision): leave it off unless the console's admins may do
+  that. Without `requirePasskey`, whoever holds the cloud approval key can approve. Shadow mode is
+  an explicit choice not to enforce: a route in shadow is not gated.
+
 ## 6. Summary table
 
 | rank | threat | v0 status |
@@ -316,6 +330,7 @@ v0 mitigation **[contract]**, gap, test or next step.
 | R14 | audit log integrity | no tamper evidence over rows |
 | R15 | approvals | bound to request; approver identity weak |
 | R16 | config and filesystem | operator responsibility |
+| R17 | cloud link, shadow mode | pinned approval key, pending-match, passkeys, signed bundles; remoteModes is a trust choice |
 
 ## 7. What to say to a buyer
 

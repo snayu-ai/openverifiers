@@ -18,6 +18,9 @@ decision, verdict, reasons, missing, trace, signature }`, plus `validUntil` in t
 - `bundle`: which policy and version decided, by `policyHash`.
 - `trace`: the kernel trace the independent checker accepted.
 - `signature`: Ed25519 by the Guard key named in `guardKeyId`.
+- `mode`: present only as `"shadow"`, when the route ran in shadow mode. Then Guard told the agent
+  `allow` and `decision` is the real decision it did not enforce; the verifier's statement says so.
+  Receipts without `mode` (enforce mode, and every receipt made before modes) verify as before.
 
 ## 2. What it proves
 
