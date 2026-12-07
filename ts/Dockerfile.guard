@@ -1,0 +1,29 @@
+# Snayu Guard: `ovb guard serve` in a small image. Serving needs only Bun: the bundle is already
+# compiled JSON (compiling a policy, `ovb guard bundle`, needs the Python front end; do that on
+# your workstation or in CI, not here).
+#
+#   cd ts
+#   docker build -f Dockerfile.guard -t snayu-guard .
+#   docker run --rm -p 127.0.0.1:7341:7341 \
+#     -v "$PWD/guard-config:/config:ro" -v snayu-guard-data:/data \
+#     -e SNAYU_GUARD_TOKEN -e SNAYU_GUARD_APPROVER_TOKEN [-e SNAYU_LINK_TOKEN] \
+#     snayu-guard
+#
+# /config holds guard.config.json, bundle.json and adapter files (read-only); point "keyDir" and
+# "db" at /data (for example "/data/keys" and "/data/guard.db") so the Guard key and the
+# decision log persist. Publish the port on the host's loopback only: Guard answers only
+# requests whose Host is 127.0.0.1, localhost or [::1]. See docs/LINK.md and GUARD.md.
+#
+# The image has git (for the git and tests adapters). The tests adapter runs your project's
+# test command: build FROM this image and add that toolchain if you use it.
+
+FROM oven/bun:1.4-alpine
+RUN apk add --no-cache git
+WORKDIR /app
+COPY package.json tsconfig.json ./
+COPY src ./src
+RUN mkdir -p /data && chown bun:bun /data
+USER bun
+VOLUME ["/data"]
+EXPOSE 7341
+ENTRYPOINT ["bun", "src/cli.ts", "guard", "serve", "--config", "/config/guard.config.json", "--host", "0.0.0.0"]

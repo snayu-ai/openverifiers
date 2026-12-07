@@ -1,0 +1,5 @@
+# Only what `ovb guard serve` needs.
+*
+!package.json
+!tsconfig.json
+!src/
