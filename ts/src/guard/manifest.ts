@@ -4,8 +4,8 @@
  * policy with the Python front end is in bundle.ts.
  */
 
-import { programFromJson, programText } from "../canon.ts";
-import type { Program } from "../program.ts";
+import { type Json, programFromJson, programText, programToJson } from "../canon.ts";
+import { Program } from "../program.ts";
 import { type KeyPair, keyId, sign, verify } from "./sign.ts";
 import { canonical, isRecord, sha256Hex } from "./util.ts";
 
@@ -24,7 +24,8 @@ export interface Manifest {
 
 export interface Bundle {
   manifest: Manifest;
-  /** The RawOV program, as the kernel's canonical JSON object. */
+  /** The RawOV program, as the kernel's canonical JSON object. Bundles made by makeBundle carry no
+   * source spans (older bundles may, and still verify). */
   program: unknown;
   /** Base64 Ed25519 signature over the canonical manifest. */
   signature: string;
@@ -39,6 +40,22 @@ export function bundleHash(b: Bundle): string {
   return `sha256:${sha256Hex(canonical(b.manifest))}`;
 }
 
+/**
+ * The program as a bundle publishes it: every source span (file path, line, column) set to null,
+ * so a receipt and its public link show only the rules. Spans do not change any decision.
+ */
+export function withoutSpans(program: unknown): Json {
+  const p = programFromJson(program);
+  return programToJson(
+    new Program(
+      p.worlds,
+      p.facts.map((f) => ({ ...f, span: null })),
+      p.rules.map((r) => ({ ...r, span: null })),
+      p.domains.map((d) => ({ ...d, span: null })),
+    ),
+  );
+}
+
 export interface BundleOptions {
   name: string;
   version: string;
@@ -47,20 +64,22 @@ export interface BundleOptions {
   compiledBy?: string;
 }
 
+/** Sign a bundle for `program`, with its source spans removed first (withoutSpans). */
 export async function makeBundle(program: unknown, opts: BundleOptions, key: KeyPair): Promise<Bundle> {
+  const published = withoutSpans(program);
   const now = opts.now ?? new Date();
   const days = opts.days ?? DEFAULT_DAYS;
   if (!(days > 0)) throw new Error("--days must be positive");
   const manifest: Manifest = {
     name: opts.name,
     version: opts.version,
-    policyHash: policyHash(programFromJson(program)),
+    policyHash: policyHash(programFromJson(published)),
     compiledBy: opts.compiledBy ?? "ovb guard bundle via scripts/ov2raw.py (Python front end, untrusted lowering)",
     issuedAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + days * 86_400_000).toISOString(),
     keyId: key.keyId,
   };
-  return { manifest, program, signature: await sign(key.privateKey, canonical(manifest)) };
+  return { manifest, program: published, signature: await sign(key.privateKey, canonical(manifest)) };
 }
 
 export interface TrustOptions {

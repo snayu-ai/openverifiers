@@ -167,6 +167,10 @@ execution and compare their hashes.
 `policyHash` (SHA-256 of the canonical program JSON), `compiledBy`, `issuedAt`, `expiresAt`
 (default 7 days) and `keyId`. The signature is Ed25519 (WebCrypto) over the canonical manifest.
 Guard refuses a bundle that is expired, badly signed or whose program does not match `policyHash`.
+`ovb guard bundle` sets every source span (policy file path, line, column) in the program to null
+before it computes `policyHash` and signs, so a receipt and its public link show the rules and
+nothing about where the policy file lives; spans never change a decision. Bundles made before this,
+with spans, still verify.
 Revocation: a local deny list of bundle or policy hashes (`deny`), to which the link adds the policy
 hashes Snayu Cloud revokes (`docs/LINK.md`).
 

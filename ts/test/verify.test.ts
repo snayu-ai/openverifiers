@@ -5,12 +5,13 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decide } from "../src/guard/decide.ts";
 import { parseRequest } from "../src/guard/derive.ts";
 import { fixtureAdapter } from "../src/guard/fixture.ts";
-import { verifyBundle as guardVerifyBundle } from "../src/guard/manifest.ts";
+import { makeBundle, verifyBundle as guardVerifyBundle } from "../src/guard/manifest.ts";
 import { generateKeys } from "../src/guard/sign.ts";
 import { b64, b64url, unb64, unb64url } from "../src/guard/util.ts";
 import { sha256Hex } from "../src/sha256.ts";
@@ -85,5 +86,48 @@ describe("verify.ts on the demo bundle", () => {
     const r = await verifyReceipt(d.receipt, bundle, key.publicKey);
     expect(r.problems).toEqual([]);
     expect(r.statement).toBe(statement(d.receipt!));
+  });
+});
+
+describe("bundles carry no source spans or paths", () => {
+  const DEMO = join(TS, "test", "fixtures", "guard", "demo");
+  const old = JSON.parse(readFileSync(join(DEMO, "bundle.json"), "utf8"));
+  const config = JSON.parse(readFileSync(join(DEMO, "guard.config.json"), "utf8"));
+  const spans = (p: { facts: unknown[][]; domains: unknown[][]; rules: unknown[][] }) => [...p.facts, ...p.domains, ...p.rules].map((row) => row[row.length - 1]);
+
+  test("makeBundle drops spans before hashing and signing; the result verifies in a browser build; old bundles with spans still verify", async () => {
+    expect(JSON.stringify(old.program)).toContain(".ov");
+    expect((await verifyBundle(old, [config.trustedKeys[0]])).ok).toBe(true);
+
+    const signer = (await generateKeys()).pair;
+    const fresh = await makeBundle(old.program, { name: "refund", version: "0.2.0" }, signer);
+    const text = JSON.stringify(fresh.program);
+    for (const leak of [".ov", "drafts", "policies", "../"]) expect(text.includes(leak) ? leak : null).toBeNull();
+    const fp = fresh.program as { facts: unknown[][]; domains: unknown[][]; rules: unknown[][] };
+    expect(fp.rules.length).toBe(old.program.rules.length);
+    expect(spans(fp).every((s) => s === null)).toBe(true);
+    expect(fresh.manifest.policyHash).not.toBe(old.manifest.policyHash);
+
+    const key = (await generateKeys()).pair;
+    const d = await decide(
+      { bundle: fresh, trust: { trustedKeys: [signer.publicKey] }, adapters: config.adapters, registry: new Map([["fixture", fixtureAdapter]]), baseDir: DEMO, key },
+      parseRequest(JSON.parse(readFileSync(join(DEMO, "request-hero.json"), "utf8"))),
+    );
+    expect(d.decision).toBe("block");
+    expect(d.receipt!.trace).not.toContain(".ov");
+
+    const built = await Bun.build({ entrypoints: [join(TS, "src/verify.ts")], target: "browser", format: "esm" });
+    expect(built.success).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "ovb-verify-browser-"));
+    try {
+      const file = join(dir, "verify.js");
+      writeFileSync(file, await built.outputs[0]!.text());
+      const web = await import(file);
+      expect(await web.verifyBundle(fresh, [signer.publicKey])).toMatchObject({ ok: true });
+      expect((await web.verifyReceipt(d.receipt, fresh, key.publicKey)).problems).toEqual([]);
+      expect((await web.verifyBundle(old, [config.trustedKeys[0]])).ok).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
