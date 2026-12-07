@@ -47,6 +47,10 @@ export interface LinkConfig {
   requirePasskey: string[];
   /** Customer-owned file of approver passkeys (absolute path), or null. */
   approverKeysFile: string | null;
+  /** The console's WebAuthn RP id (passkey assertions must be for it), or null. */
+  rpId: string | null;
+  /** The console's origins (an assertion's clientData.origin must be one), empty if unset. */
+  origins: string[];
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -54,7 +58,7 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 function parseLink(x: unknown, where: string, dir: string): LinkConfig | null {
   if (x === undefined || x === null) return null;
   if (!isRecord(x)) throw new Error(`${where} must be an object`);
-  const extra = Object.keys(x).filter((k) => !["url", "tokenEnv", "cloudApprovalKey", "remoteModes", "remoteBundles", "requirePasskey", "approverKeysFile"].includes(k));
+  const extra = Object.keys(x).filter((k) => !["url", "tokenEnv", "cloudApprovalKey", "remoteModes", "remoteBundles", "requirePasskey", "approverKeysFile", "rpId", "origins"].includes(k));
   if (extra.length) throw new Error(`${where}: unknown fields ${extra.join(", ")}`);
   let url: URL;
   try {
@@ -78,6 +82,11 @@ function parseLink(x: unknown, where: string, dir: string): LinkConfig | null {
   const file = x.approverKeysFile ?? null;
   if (file !== null && (typeof file !== "string" || !file)) throw new Error(`${where}.approverKeysFile must be a path`);
   if (req.length && file === null) throw new Error(`${where}: requirePasskey needs approverKeysFile (the approvers' passkeys, exported from the console)`);
+  const rpId = x.rpId ?? null;
+  if (rpId !== null && (typeof rpId !== "string" || !/^[a-z0-9.-]{1,253}$/i.test(rpId))) throw new Error(`${where}.rpId must be a host name (the console's WebAuthn RP id)`);
+  const origins = x.origins ?? [];
+  if (!Array.isArray(origins) || !origins.every((o) => typeof o === "string" && /^https?:\/\/[^/\s]+$/.test(o))) throw new Error(`${where}.origins must be a list of origins such as "https://console.snayu.ai"`);
+  if (req.length && (rpId === null || !origins.length)) throw new Error(`${where}: requirePasskey needs rpId and origins (the console's WebAuthn RP id and origins, shown on the Guard setup page)`);
   return {
     url: url.toString().replace(/\/+$/, ""),
     tokenEnv,
@@ -86,6 +95,8 @@ function parseLink(x: unknown, where: string, dir: string): LinkConfig | null {
     remoteBundles: x.remoteBundles === true,
     requirePasskey: req as string[],
     approverKeysFile: file === null ? null : resolve(dir, file),
+    rpId,
+    origins: origins as string[],
   };
 }
 

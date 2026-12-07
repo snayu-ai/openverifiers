@@ -118,18 +118,27 @@ async function passkey(alg: -7 | -8): Promise<Passkey> {
 }
 
 /** A real WebAuthn assertion: authenticatorData || sha256(clientDataJSON), signed by the passkey (DER for ES256). */
-async function assertion(pk: Passkey, challenge: string, opts: { type?: string; userPresent?: boolean } = {}): Promise<WebAuthnProof> {
+const RP = { rpId: "cloud.snayu.example", origins: ["https://cloud.snayu.example"] };
+
+async function assertion(pk: Passkey, challenge: string, opts: AssertOpts = {}): Promise<WebAuthnProof> {
   const authData = new Uint8Array(37);
-  authData.set(sha256("cloud.snayu.example"));
+  authData.set(sha256(opts.rpId ?? RP.rpId));
   authData[32] = opts.userPresent === false ? 0x04 : 0x05;
   authData[36] = 7;
-  const clientData = new TextEncoder().encode(JSON.stringify({ type: opts.type ?? "webauthn.get", challenge, origin: "https://cloud.snayu.example" }));
+  const clientData = new TextEncoder().encode(JSON.stringify({ type: opts.type ?? "webauthn.get", challenge, origin: opts.origin ?? RP.origins[0] }));
   const signed = new Uint8Array([...authData, ...sha256(clientData)]);
   const sig = new Uint8Array(await crypto.subtle.sign(pk.alg === -7 ? { name: "ECDSA", hash: "SHA-256" } : { name: "Ed25519" }, pk.privateKey, signed));
   return { credentialId: pk.credentialId, publicKey: pk.publicKey, alg: pk.alg, authenticatorData: b64url(authData), clientDataJSON: b64url(clientData), signature: b64url(pk.alg === -7 ? rawToDer(sig) : sig) };
 }
 
-async function withPasskey(a: SignedApproval, pk: Passkey, opts: { type?: string; userPresent?: boolean; challengeOf?: SignedApproval } = {}): Promise<SignedApproval> {
+interface AssertOpts {
+  type?: string;
+  userPresent?: boolean;
+  rpId?: string;
+  origin?: string;
+}
+
+async function withPasskey(a: SignedApproval, pk: Passkey, opts: AssertOpts & { challengeOf?: SignedApproval } = {}): Promise<SignedApproval> {
   return { ...a, webauthn: await assertion(pk, approvalChallenge(opts.challengeOf ?? a), opts) };
 }
 
@@ -273,7 +282,7 @@ describe("link", () => {
     const setup = async (keys: ApproverKey[]) => {
       const file = keysFile();
       writeFileSync(file, JSON.stringify({ keys }));
-      guard = await openLinked(cloud, { requirePasskey: ["refund"], approverKeysFile: file });
+      guard = await openLinked(cloud, { requirePasskey: ["refund"], approverKeysFile: file, ...RP });
       link = new Link(guard, LINK_TOKEN, quiet);
       return guard.check(refund("order_1001", 55000));
     };
@@ -312,6 +321,19 @@ describe("link", () => {
       expect(guard.store.approval(held.approvalId!)!.state).toBe("pending");
     });
 
+    test("an assertion for another RP id or from another origin is refused", async () => {
+      const held = await setup([entry(es)]);
+      const a = await signedApproval(held.approvalId!, held.action);
+      cloud.approvals.push(await withPasskey(a, es, { rpId: "evil.example" }), await withPasskey(a, es, { origin: "https://evil.example" }), await withPasskey(a, es, { origin: "http://cloud.snayu.example" }));
+      await link.sync();
+      const reasons = link.status.refused.map((r) => r.reason);
+      expect(reasons).toHaveLength(3);
+      expect(reasons[0]).toContain("another relying party");
+      expect(reasons[1]).toContain('origin "https://evil.example" is not one of the configured origins');
+      expect(reasons[2]).toContain("not one of the configured origins");
+      expect(guard.store.approval(held.approvalId!)!.state).toBe("pending");
+    });
+
     test("a valid ES256 assertion is accepted", async () => {
       const held = await setup([entry(es)]);
       cloud.approvals.push(await withPasskey(await signedApproval(held.approvalId!, held.action), es));
@@ -338,7 +360,7 @@ describe("link", () => {
     test("routes not listed need no passkey", async () => {
       const file = keysFile();
       writeFileSync(file, JSON.stringify({ keys: [] }));
-      guard = await openLinked(cloud, { requirePasskey: ["deploy"], approverKeysFile: file });
+      guard = await openLinked(cloud, { requirePasskey: ["deploy"], approverKeysFile: file, ...RP });
       link = new Link(guard, LINK_TOKEN, quiet);
       const held = await guard.check(refund("order_1001", 55000));
       cloud.approvals.push(await signedApproval(held.approvalId!, held.action));
@@ -488,9 +510,15 @@ describe("link config", () => {
     expect(() => loadConfig(write({ url: "https://cloud.example" }))).toThrow("cloudApprovalKey");
     expect(() => loadConfig(write({ url: "https://cloud.example", cloudApprovalKey: "abc" }))).toThrow("cloudApprovalKey");
     expect(() => loadConfig(write({ url: "https://cloud.example", cloudApprovalKey: cloudKey.publicKey, requirePasskey: ["refund"] }))).toThrow("approverKeysFile");
+    const pk = { url: "https://cloud.example", cloudApprovalKey: cloudKey.publicKey, requirePasskey: ["refund"], approverKeysFile: "k.json" };
+    expect(() => loadConfig(write(pk))).toThrow("requirePasskey needs rpId and origins");
+    expect(() => loadConfig(write({ ...pk, rpId: "cloud.example" }))).toThrow("requirePasskey needs rpId and origins");
+    expect(() => loadConfig(write({ ...pk, origins: ["https://cloud.example"] }))).toThrow("requirePasskey needs rpId and origins");
+    expect(() => loadConfig(write({ ...pk, rpId: "cloud.example", origins: ["cloud.example"] }))).toThrow("origins must be");
+    expect(loadConfig(write({ ...pk, rpId: "cloud.example", origins: ["https://cloud.example"] })).link).toMatchObject({ rpId: "cloud.example", origins: ["https://cloud.example"] });
     expect(() => loadConfig(write({ url: "https://cloud.example", cloudApprovalKey: cloudKey.publicKey, typo: 1 }))).toThrow("unknown fields");
     const c = loadConfig(write({ url: "https://cloud.example/", cloudApprovalKey: cloudKey.publicKey }));
-    expect(c.link).toEqual({ url: "https://cloud.example", tokenEnv: "SNAYU_LINK_TOKEN", cloudApprovalKey: cloudKey.publicKey, remoteModes: false, remoteBundles: false, requirePasskey: [], approverKeysFile: null });
+    expect(c.link).toEqual({ url: "https://cloud.example", tokenEnv: "SNAYU_LINK_TOKEN", cloudApprovalKey: cloudKey.publicKey, remoteModes: false, remoteBundles: false, requirePasskey: [], approverKeysFile: null, rpId: null, origins: [] });
   });
 });
 
@@ -530,6 +558,17 @@ describe("ovb guard serve with a link", () => {
       expect(await p.exited).toBe(2);
       expect(await new Response(p.stderr).text()).toContain(want);
     }
+  });
+
+  test("refuses to start when requirePasskey is set without rpId and origins", async () => {
+    const path = config();
+    const c = JSON.parse(await Bun.file(path).text());
+    writeFileSync(join(path, "..", "k.json"), JSON.stringify({ keys: [] }));
+    c.link = { ...c.link, requirePasskey: ["refund"], approverKeysFile: "k.json" };
+    writeFileSync(path, JSON.stringify(c));
+    const p = Bun.spawn(["bun", cli, "guard", "serve", "--config", path, "--port", "0"], { env: env(LINK_TOKEN), stdout: "pipe", stderr: "pipe" });
+    expect(await p.exited).not.toBe(0);
+    expect(await new Response(p.stderr).text()).toContain("requirePasskey needs rpId and origins");
   });
 
   test("decisions made through the HTTP API reach the cloud in the background; GET /v1/link reports it", async () => {

@@ -86,13 +86,15 @@ clientDataJSON, signature }` (the last three base64url). Guard checks, with WebC
 
 - `credentialId` is in the approver keys file, with the same public key and algorithm, and, when the
   file gives a `userId`, it equals `approver.id`;
-- `clientDataJSON` is JSON with `type` `"webauthn.get"` and `challenge` equal to the expected one;
-- the user-present flag is set in `authenticatorData`;
+- `clientDataJSON` is JSON with `type` `"webauthn.get"`, `challenge` equal to the expected one, and
+  `origin` one of `link.origins`;
+- `authenticatorData` starts with SHA-256 of `link.rpId` (the console's RP id) and has the
+  user-present flag set;
 - the signature over `authenticatorData || sha256(clientDataJSON)` verifies (ES256 signatures are DER,
   converted to raw r||s).
 
-Not checked: the origin and RP id in the assertion (Guard does not know the console's origin) and the
-signature counter.
+Not checked: the signature counter. `requirePasskey` without `rpId` and `origins` is a configuration
+error: Guard refuses to start.
 
 The **approver keys file** is the customer's: Guard reads it at each passkey approval; the cloud can
 export it (`GET /api/projects/:p/approver-keys`) but never writes it. Format:
@@ -119,13 +121,16 @@ unreadable file refuses every passkey approval.
      "remoteModes": false,
      "remoteBundles": false,
      "requirePasskey": ["refund"],
-     "approverKeysFile": "approver-keys.json"
+     "approverKeysFile": "approver-keys.json",
+     "rpId": "<RP id from the Guard setup page>",
+     "origins": ["<origin from the Guard setup page>"]
    }
    ```
 
    `url` must be https (plain http only to 127.0.0.1 or localhost, for development). Relative paths
-   are relative to the config file. `requirePasskey` needs `approverKeysFile`: download it from
-   **Approvers > Export keys** and review it.
+   are relative to the config file. `requirePasskey` needs `approverKeysFile` (download it from
+   **Approvers > Export keys** and review it) and the console's WebAuthn `rpId` and `origins`
+   (shown on the Guard setup page).
 3. Start Guard with the token in the environment (never on the command line):
    `SNAYU_LINK_TOKEN=slk_... SNAYU_GUARD_TOKEN=... SNAYU_GUARD_APPROVER_TOKEN=... ovb guard serve --config guard.config.json`.
    `serve` refuses to start if the config has a link and the variable is unset, or if the link token

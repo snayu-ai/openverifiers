@@ -5,11 +5,19 @@
  * signature over authenticatorData || SHA-256(clientDataJSON) verifies under the approver's
  * public key (SPKI). Algorithms: ES256 (COSE -7, ECDSA P-256 with SHA-256; the authenticator's
  * DER signature is converted to raw r||s for WebCrypto) and EdDSA (COSE -8, Ed25519).
- * Not checked: the origin and RP id (Guard does not know the cloud's), and the signature counter.
+ * The relying party is pinned too: authenticatorData's rpIdHash must be SHA-256 of the expected RP
+ * id, and clientDataJSON's origin one of the expected origins (both from Guard's config).
+ * Not checked: the signature counter.
  */
 
 export const ES256 = -7;
 export const EDDSA = -8;
+
+/** The relying party the assertion must be for (the cloud console's RP id and origins). */
+export interface RelyingParty {
+  rpId: string;
+  origins: readonly string[];
+}
 
 export interface Assertion {
   authenticatorData: Uint8Array;
@@ -68,10 +76,10 @@ async function importKey(spki: Uint8Array, alg: number): Promise<CryptoKey> {
 }
 
 /**
- * Verify an assertion against a public key (SPKI DER bytes) and the challenge the signer had
- * to sign (base64url). Returns null if it verifies, else the problem. Never throws.
+ * Verify an assertion against a public key (SPKI DER bytes), the challenge the signer had to
+ * sign (base64url) and the relying party. Returns null if it verifies, else the problem. Never throws.
  */
-export async function verifyAssertion(a: Assertion, publicKey: Uint8Array, alg: number, challenge: string): Promise<string | null> {
+export async function verifyAssertion(a: Assertion, publicKey: Uint8Array, alg: number, challenge: string, rp: RelyingParty): Promise<string | null> {
   try {
     let client: unknown;
     try {
@@ -83,7 +91,10 @@ export async function verifyAssertion(a: Assertion, publicKey: Uint8Array, alg: 
     const c = client as Record<string, unknown>;
     if (c.type !== "webauthn.get") return `clientDataJSON type is ${JSON.stringify(c.type)}, not "webauthn.get"`;
     if (c.challenge !== challenge) return "the assertion signs a different challenge";
+    if (typeof c.origin !== "string" || !rp.origins.includes(c.origin)) return `the assertion's origin ${JSON.stringify(c.origin)} is not one of the configured origins`;
     if (a.authenticatorData.length < 37) return "authenticatorData too short";
+    const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rp.rpId)));
+    if (!rpIdHash.every((b, i) => a.authenticatorData[i] === b)) return `the assertion is for another relying party (rpIdHash is not SHA-256 of ${JSON.stringify(rp.rpId)})`;
     if (!(a.authenticatorData[32]! & 0x01)) return "the user-present flag is not set";
     const key = await importKey(publicKey, alg);
     const clientHash = new Uint8Array(await crypto.subtle.digest("SHA-256", a.clientDataJSON));

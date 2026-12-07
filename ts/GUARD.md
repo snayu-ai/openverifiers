@@ -102,7 +102,8 @@ First adapters and the exact facts they emit (policies depend on these names; `c
     "done":   [ { "adapter": "tests",  "input": { "repo": ".", "rev": "${args.commit}", "command": ["bun", "test"] } } ] },
   "routes": { "refund": "enforce", "tool_bash": "shadow" },
   "link": { "url": "https://cloud.snayu.ai", "tokenEnv": "SNAYU_LINK_TOKEN", "cloudApprovalKey": "<base64>",
-            "remoteModes": false, "remoteBundles": false, "requirePasskey": ["refund"], "approverKeysFile": "approver-keys.json" } }
+            "remoteModes": false, "remoteBundles": false, "requirePasskey": ["refund"], "approverKeysFile": "approver-keys.json",
+            "rpId": "console.snayu.ai", "origins": ["https://console.snayu.ai"] } }
 ```
 
 Keys under `adapters` are request types; `${target}` and `${args.NAME}` are filled from the request.

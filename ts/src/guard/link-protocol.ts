@@ -8,7 +8,7 @@ import type { Decision, GuardRequest } from "./derive.ts";
 import type { Receipt } from "./receipt.ts";
 import { keyId, verify } from "./sign.ts";
 import { b64url, canonical, isRecord, sha256, unb64, unb64url } from "./util.ts";
-import { EDDSA, ES256, verifyAssertion } from "./webauthn.ts";
+import { EDDSA, ES256, type RelyingParty, verifyAssertion } from "./webauthn.ts";
 
 export type LinkMode = "shadow" | "enforce";
 
@@ -176,6 +176,8 @@ export interface AcceptOptions {
   requirePasskey: readonly string[];
   /** The customer-owned approver keys (read when needed). Throwing refuses the approval. */
   approverKeys: () => readonly ApproverKey[];
+  /** The console's WebAuthn RP id and origins (from Guard's config); required for passkey routes. */
+  relyingParty: RelyingParty | null;
 }
 
 export type AcceptResult = { ok: true; approval: SignedApproval } | { ok: false; reason: string };
@@ -201,6 +203,7 @@ export async function acceptApproval(x: unknown, o: AcceptOptions): Promise<Acce
   if (o.requirePasskey.includes(p.type)) {
     const w = a.webauthn;
     if (!w) return refuse(`route ${p.type} requires a passkey assertion and there is none`);
+    if (!o.relyingParty) return refuse("no link.rpId and link.origins configured: passkey assertions cannot be checked");
     let keys: readonly ApproverKey[];
     try {
       keys = o.approverKeys();
@@ -213,7 +216,7 @@ export async function acceptApproval(x: unknown, o: AcceptOptions): Promise<Acce
     if (k.userId !== undefined && k.userId !== a.approver.id) return refuse(`passkey ${w.credentialId} belongs to ${k.userId}, not ${a.approver.id}`);
     let problem: string | null;
     try {
-      problem = await verifyAssertion({ authenticatorData: unb64url(w.authenticatorData), clientDataJSON: unb64url(w.clientDataJSON), signature: unb64url(w.signature) }, unb64(k.publicKey), k.alg, approvalChallenge(a));
+      problem = await verifyAssertion({ authenticatorData: unb64url(w.authenticatorData), clientDataJSON: unb64url(w.clientDataJSON), signature: unb64url(w.signature) }, unb64(k.publicKey), k.alg, approvalChallenge(a), o.relyingParty);
     } catch (e) {
       problem = `bad assertion encoding: ${e instanceof Error ? e.message : String(e)}`;
     }

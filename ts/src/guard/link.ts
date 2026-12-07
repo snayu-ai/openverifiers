@@ -296,6 +296,7 @@ export class Link {
           },
           requirePasskey: this.cfg.requirePasskey,
           approverKeys: () => this.approverKeys(),
+          relyingParty: this.cfg.rpId && this.cfg.origins.length ? { rpId: this.cfg.rpId, origins: this.cfg.origins } : null,
         });
         if (!r.ok) {
           this.refuse("approval", id, r.reason);
